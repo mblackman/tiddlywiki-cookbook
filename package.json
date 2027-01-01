@@ -2,7 +2,6 @@
   "name": "tiddlywiki-cookbook",
   "version": "0.2.0",
   "description": "Structured recipe manager, live ingredient scaling, mise en place checklist, and post-cook journal for TiddlyWiki 5.4+",
-  "main": "npm run build-all",
   "scripts": {
     "dev": "node scripts/dev.js",
     "serve": "npm run ensure-debug && cross-env TIDDLYWIKI_PLUGIN_PATH=plugins tiddlywiki debug --listen port=8080",

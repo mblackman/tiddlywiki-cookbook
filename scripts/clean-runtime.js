@@ -8,12 +8,14 @@ if (fs.existsSync(dir)) {
       file.startsWith("$__StoryList") ||
       file.startsWith("$__HistoryList") ||
       file.startsWith("$__UpgradeLibrary") ||
-      file.startsWith("$__info_browser_window") ||
+      file.startsWith("$__Import") ||
+      file.startsWith("$__currentTiddler") ||
+      file.startsWith("$__info_") ||
       file.startsWith("$__temp_") ||
       file.startsWith("$__state_")
     ) {
       try {
-        fs.unlinkSync(path.join(dir, file));
+        fs.rmSync(path.join(dir, file), { recursive: true, force: true });
       } catch (e) {
         // ignore
       }

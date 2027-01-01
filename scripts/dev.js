@@ -21,6 +21,15 @@ let tiddlyWikiProcess = null;
 let debounceTimer = null;
 let isRestarting = false;
 
+function shouldIgnoreRuntimeFile(name) {
+  return (
+    name.startsWith("$__UpgradeLibrary") ||
+    name.startsWith("$__Import") ||
+    name.startsWith("$__info") ||
+    name.startsWith("$__currentTiddler")
+  );
+}
+
 function syncDebugWiki() {
   if (!fs.existsSync(debugDir)) {
     fs.cpSync(demoDir, debugDir, { recursive: true });
@@ -29,27 +38,29 @@ function syncDebugWiki() {
       path.join(demoDir, "tiddlywiki.info"),
       path.join(debugDir, "tiddlywiki.info")
     );
-    const shouldIgnore = (f) =>
-      f.startsWith("$__UpgradeLibrary") ||
-      f.startsWith("$__info") ||
-      f.startsWith("$__currentTiddler");
+    const demoTiddlersDir = path.join(demoDir, "tiddlers");
+    const debugTiddlersDir = path.join(debugDir, "tiddlers");
+    fs.mkdirSync(debugTiddlersDir, { recursive: true });
 
-    for (const file of fs.readdirSync(path.join(demoDir, "tiddlers"))) {
-      if (shouldIgnore(file)) continue;
-      fs.copyFileSync(
-        path.join(demoDir, "tiddlers", file),
-        path.join(debugDir, "tiddlers", file)
-      );
+    for (const entry of fs.readdirSync(demoTiddlersDir, { withFileTypes: true })) {
+      if (shouldIgnoreRuntimeFile(entry.name)) continue;
+      const srcPath = path.join(demoTiddlersDir, entry.name);
+      const destPath = path.join(debugTiddlersDir, entry.name);
+      if (entry.isDirectory()) {
+        fs.cpSync(srcPath, destPath, { recursive: true, force: true });
+      } else {
+        fs.copyFileSync(srcPath, destPath);
+      }
     }
   }
-  if (fs.existsSync(path.join(debugDir, "tiddlers"))) {
-    for (const file of fs.readdirSync(path.join(debugDir, "tiddlers"))) {
-      if (
-        file.startsWith("$__UpgradeLibrary") ||
-        file.startsWith("$__info") ||
-        file.startsWith("$__currentTiddler")
-      ) {
-        fs.rmSync(path.join(debugDir, "tiddlers", file), { force: true });
+  const debugTiddlersDir = path.join(debugDir, "tiddlers");
+  if (fs.existsSync(debugTiddlersDir)) {
+    for (const file of fs.readdirSync(debugTiddlersDir)) {
+      if (shouldIgnoreRuntimeFile(file)) {
+        fs.rmSync(path.join(debugTiddlersDir, file), {
+          recursive: true,
+          force: true,
+        });
       }
     }
   }
@@ -58,7 +69,7 @@ function syncDebugWiki() {
 function startServer() {
   if (tiddlyWikiProcess) return;
   syncDebugWiki();
-  console.log(`🌐 Starting Cookbook dev server on http://${host}:${port} ...`);
+  console.log(`Starting Cookbook dev server on http://${host}:${port} ...`);
   tiddlyWikiProcess = spawn(
     process.execPath,
     [twBin, "debug", "--listen", `port=${port}`, `host=${host}`],
@@ -81,13 +92,21 @@ function stopServer() {
       return;
     }
     const proc = tiddlyWikiProcess;
+    const forceKillTimer = setTimeout(() => {
+      try {
+        proc.kill("SIGKILL");
+      } catch (e) {
+        // ignore if already exited
+      }
+    }, 3000);
     proc.once("exit", () => {
+      clearTimeout(forceKillTimer);
       if (tiddlyWikiProcess === proc) {
         tiddlyWikiProcess = null;
       }
       resolve();
     });
-    proc.kill("SIGKILL");
+    proc.kill("SIGTERM");
   });
 }
 
@@ -104,10 +123,10 @@ async function restartServer() {
 
 startServer();
 
-console.log(`👀 Watching ${pluginDir} for changes...`);
+console.log(`Watching ${pluginDir} for changes...`);
 fs.watch(pluginDir, { recursive: true }, (eventType, filename) => {
   if (!filename || filename.startsWith(".")) return;
-  console.log(`📝 Change detected in ${filename} (${eventType}) — restarting server...`);
+  console.log(`Change detected in ${filename} (${eventType}) - restarting server...`);
   if (debounceTimer) clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
