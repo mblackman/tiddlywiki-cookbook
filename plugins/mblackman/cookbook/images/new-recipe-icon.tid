@@ -1,0 +1,12 @@
+title: $:/plugins/mblackman/cookbook/images/new-recipe-icon
+tags: $:/tags/Image
+type: text/vnd.tiddlywiki
+
+\parameters (size:"22pt")
+<svg width=<<size>> height=<<size>> class="tc-image-cookbook-new-recipe tc-image-button" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <path d="M5 13A3.4 3.4 0 0 1 7 6.5a3.5 3.5 0 0 1 7 0A3.4 3.4 0 0 1 16 13"/>
+  <path d="M5 13v6a1 1 0 0 0 1 1h6"/>
+  <path d="M5 16h7"/>
+  <path d="M18.5 15.5v6"/>
+  <path d="M15.5 18.5h6"/>
+</svg>

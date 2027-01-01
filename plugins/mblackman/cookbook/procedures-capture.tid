@@ -1,0 +1,298 @@
+title: $:/plugins/mblackman/cookbook/procedures-capture
+tags: $:/tags/Global
+type: text/vnd.tiddlywiki
+
+\function f.cap-Empty()
+[[x]removesuffix[x]]
+\end
+
+\function f.cap-Norm-Fracs(str)
+[<str>search-replace:g[½],[ 1/2]search-replace:g[¼],[ 1/4]search-replace:g[¾],[ 3/4]search-replace:g[⅓],[ 1/3]search-replace:g[⅔],[ 2/3]search-replace:g[⅛],[ 1/8]search-replace:g[⅜],[ 3/8]search-replace:g[⅝],[ 5/8]search-replace:g[⅞],[ 7/8]search-replace:g:regexp[\s+],[ ]trim[]]
+\end
+
+\function f.cap-Clean-Raw-Line(line)
+[<line>trim[]search-replace:g:regexp[\s+],[ ]search-replace::regexp[^(?:(?:-|\*|•|–)\s*|\d+(?:\.|\))\s+)+],[]trim[]]
+\end
+
+\function f.cap-Is-Heading(cleaned)
+[f.is-Section-Line<cleaned>] :else[<cleaned>suffix[:]!search:title[|]]
+\end
+
+\function f.cap-Format-Heading(cleaned)
+[<cleaned>search-replace::regexp[^#+\s*],[]search-replace::regexp[:+\s*$],[]trim[]!is[blank]addprefix[# ]] :else[<f.cap-Empty>]
+\end
+
+\function f.cap-Re-Qty-Check()
+[[(?i)^(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?=\s+|$|(?:kg|mg|ml|oz|lbs?|tbsp|tsp|cups?|g|l)(?:\.|\s|$))]]
+\end
+
+\function f.cap-Re-Qty-Extract()
+[[^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+))(?:\s+|$|(?=(?:kg|mg|ml|oz|lbs?|tbsp|tsp|cups?|g|l)(?:\.|\s|$))).*$]]
+\end
+
+\function f.cap-Re-Qty-Strip()
+[[^(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?\s*-\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)(?:\s+|$|(?=(?:kg|mg|ml|oz|lbs?|tbsp|tsp|cups?|g|l)(?:\.|\s|$)))]]
+\end
+
+\function f.cap-Extract-Qty(norm)
+[<norm>regexp<f.cap-Re-Qty-Check>search-replace:i:regexp<f.cap-Re-Qty-Extract>,[$1]trim[]] :else[<f.cap-Empty>]
+\end
+
+\function f.cap-Strip-Qty(norm)
+[<norm>regexp<f.cap-Re-Qty-Check>search-replace:i:regexp<f.cap-Re-Qty-Strip>,[]trim[]] :else[<norm>trim[]]
+\end
+
+\function f.cap-Re-Unit-Check()
+[[(?i)^(?:fl\s+oz|tablespoons?|teaspoons?|cloves?|slices?|sprigs?|stalks?|sticks?|pinch(?:es)?|bunch(?:es)?|heads?|cups?|cans?|tbsp\.?|tsp\.?|lbs?\.?|pkg\.?|small|medium|large|kg\.?|mg\.?|ml\.?|oz\.?|pt\.?|qt\.?|g\.?|l\.?)\s+\S]]
+\end
+
+\function f.cap-Re-Unit-Extract()
+[[^(fl\s+oz|tablespoons?|teaspoons?|cloves?|slices?|sprigs?|stalks?|sticks?|pinch(?:es)?|bunch(?:es)?|heads?|cups?|cans?|tbsp\.?|tsp\.?|lbs?\.?|pkg\.?|small|medium|large|kg\.?|mg\.?|ml\.?|oz\.?|pt\.?|qt\.?|g\.?|l\.?)\s+.*$]]
+\end
+
+\function f.cap-Re-Unit-Strip()
+[[^(?:fl\s+oz|tablespoons?|teaspoons?|cloves?|slices?|sprigs?|stalks?|sticks?|pinch(?:es)?|bunch(?:es)?|heads?|cups?|cans?|tbsp\.?|tsp\.?|lbs?\.?|pkg\.?|small|medium|large|kg\.?|mg\.?|ml\.?|oz\.?|pt\.?|qt\.?|g\.?|l\.?)\s+(?:of\s+(?=\S))?]]
+\end
+
+\function f.cap-Extract-Unit(str)
+[<str>regexp<f.cap-Re-Unit-Check>search-replace:i:regexp<f.cap-Re-Unit-Extract>,[$1]search-replace::regexp[\.$],[]trim[]] :else[<f.cap-Empty>]
+\end
+
+\function f.cap-Strip-Unit(str)
+[<str>regexp<f.cap-Re-Unit-Check>search-replace:i:regexp<f.cap-Re-Unit-Strip>,[]trim[]] :else[<str>trim[]]
+\end
+
+\function f.cap-Before-Comma(tail)
+[<tail>search:title[,]split[,]first[]trim[]!is[blank]] :else[<tail>trim[]]
+\end
+
+\function f.cap-After-Comma(tail)
+[<tail>search:title[,]split[,]first[]trim[]!is[blank]then<tail>search-replace::regexp[^.*?,],[]trim[]] :else[<f.cap-Empty>]
+\end
+
+\function f.cap-Re-Paren-Check()
+[[^.+?\s*\((?:(?!\(|\)).)+\)\s*$]]
+\end
+
+\function f.cap-Re-Paren-Item()
+[[^(.+?)\s*\((?:(?!\(|\)).)+\)\s*$]]
+\end
+
+\function f.cap-Re-Paren-Note()
+[[^.+?\s*\(((?:(?!\(|\)).)+)\)\s*$]]
+\end
+
+\function f.cap-Extract-Item(tail)
+[f.cap-Before-Comma<tail>] :map:flat[f.cap-Strip-Paren<currentTiddler>]
+\end
+
+\function f.cap-Strip-Paren(str)
+[<str>regexp<f.cap-Re-Paren-Check>search-replace::regexp<f.cap-Re-Paren-Item>,[$1]trim[]] :else[<str>trim[]]
+\end
+
+\function f.cap-Extract-Paren-Note(str)
+[<str>regexp<f.cap-Re-Paren-Check>search-replace::regexp<f.cap-Re-Paren-Note>,[$1]trim[]] :else[<f.cap-Empty>]
+\end
+
+\function f.cap-Combine-Notes(parenNote, commaNote)
+=[<parenNote>!is[blank]] =[<commaNote>!is[blank]] +[join[, ]] :else[<f.cap-Empty>]
+\end
+
+\function f.cap-Extract-Note-With-Paren(tail, parenNote)
+[f.cap-After-Comma<tail>] :map:flat[f.cap-Combine-Notes<parenNote>,<currentTiddler>]
+\end
+
+\function f.cap-Extract-Note(tail)
+[f.cap-Before-Comma<tail>] :map:flat[f.cap-Extract-Paren-Note<currentTiddler>] :map:flat[f.cap-Extract-Note-With-Paren<tail>,<currentTiddler>]
+\end
+
+\function f.cap-Finish-Line(qty, unit, item, note, fallback)
+[<item>trim[]!is[blank]] :then[f.build-Ing-Line<qty>,<unit>,<item>,<note>] :else[f.build-Ing-Line[],[],<fallback>,[]]
+\end
+
+\function f.cap-Step-Note(qty, unit, tail, item, fallback)
+[f.cap-Extract-Note<tail>] :map:flat[f.cap-Finish-Line<qty>,<unit>,<item>,<currentTiddler>,<fallback>]
+\end
+
+\function f.cap-Step-Tail(qty, unit, tail, fallback)
+[f.cap-Extract-Item<tail>] :map:flat[f.cap-Step-Note<qty>,<unit>,<tail>,<currentTiddler>,<fallback>]
+\end
+
+\function f.cap-Step-After-Unit(qty, afterQty, unit, fallback)
+[f.cap-Strip-Unit<afterQty>] :map:flat[f.cap-Step-Tail<qty>,<unit>,<currentTiddler>,<fallback>]
+\end
+
+\function f.cap-Step-Unit(qty, afterQty, fallback)
+[f.cap-Extract-Unit<afterQty>] :map:flat[f.cap-Step-After-Unit<qty>,<afterQty>,<currentTiddler>,<fallback>]
+\end
+
+\function f.cap-Step-After-Qty(norm, qty, fallback)
+[f.cap-Strip-Qty<norm>] :map:flat[f.cap-Step-Unit<qty>,<currentTiddler>,<fallback>]
+\end
+
+\function f.cap-Parse-Norm(norm, fallback)
+[f.cap-Extract-Qty<norm>] :map:flat[f.cap-Step-After-Qty<norm>,<currentTiddler>,<fallback>]
+\end
+
+\function f.cap-Parse-Non-Heading(cleaned)
+[f.cap-Norm-Fracs<cleaned>] :map:flat[f.cap-Parse-Norm<currentTiddler>,<cleaned>]
+\end
+
+\function f.cap-Parse-Non-Struct(cleaned)
+[f.cap-Is-Heading<cleaned>] :then[f.cap-Format-Heading<cleaned>] :else[f.cap-Parse-Non-Heading<cleaned>]
+\end
+
+\function f.cap-Parse-Cleaned(cleaned)
+[f.is-Structured-Ing<cleaned>] :then[<cleaned>] :else[f.cap-Parse-Non-Struct<cleaned>]
+\end
+
+\function f.parse-Plain-Ing-Line(line)
+[f.cap-Clean-Raw-Line<line>!is[blank]] :map:flat[f.cap-Parse-Cleaned<currentTiddler>] +[!is[blank]]
+\end
+
+\function f.parse-Plain-Ing-List(raw)
+[f.clean-Lines<raw>] :map[f.parse-Plain-Ing-Line<currentTiddler>] +[!is[blank]join<f.lf>]
+\end
+
+\function f.duplicate-Line-At(line)
+=[<line>] =[<line>] +[join<f.lf>]
+\end
+
+\function f.duplicate-Line-Maybe(line, idx, targetIdx)
+[<idx>match<targetIdx>] :then[f.duplicate-Line-At<line>] :else[<line>]
+\end
+
+\function f.duplicate-Line-Item(text, idx, targetIdx)
+[f.line-At<text>,<idx>] :map:flat[f.duplicate-Line-Maybe<currentTiddler>,<idx>,<targetIdx>]
+\end
+
+\function f.duplicate-Line(text, targetIdx)
+[f.line-Indices<text>] :map[f.duplicate-Line-Item<text>,<currentTiddler>,<targetIdx>] :and[join<f.lf>]
+\end
+
+\function f.format-Step-Line(line)
+[<line>trim[]is[blank]then[]] :else[<line>trim[]regexp[^(?:#|!|\*|>)]then<line>] :else[<line>trim[]search-replace::regexp[^\d+(?:\.|\))\s+],[]addprefix[# ]]
+\end
+
+\function f.format-Lines-As-Steps(raw)
+[<raw>splitregexp[\r?\n]] :map[f.format-Step-Line<currentTiddler>] +[join<f.lf>]
+\end
+
+\procedure ing-Save-Undo(reason:"ingredients updated")
+<$let
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  undoState=`$:/temp/recipe/editor/undo-ing/$(draftKey)$`
+>
+  <$action-setfield $tiddler=<<undoState>> text={{!!ingredients}} reason=<<reason>>/>
+</$let>
+\end
+
+\procedure ing-Undo-Restore()
+<$let
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  undoState=`$:/temp/recipe/editor/undo-ing/$(draftKey)$`
+  prevIngs={{{ [<undoState>get[text]] }}}
+>
+  <$action-setfield $field="ingredients" $value=<<prevIngs>>/>
+  <$action-deletetiddler $tiddler=<<undoState>>/>
+  <<ing-Bump-Rev>>
+</$let>
+\end
+
+\procedure ing-Undo-Dismiss()
+<$let
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  undoState=`$:/temp/recipe/editor/undo-ing/$(draftKey)$`
+>
+  <$action-deletetiddler $tiddler=<<undoState>>/>
+</$let>
+\end
+
+\procedure ing-Delete-Row-Undo()
+<$transclude $variable="ing-Save-Undo" reason="row removed"/>
+<<ing-Delete-Row>>
+\end
+
+\procedure ing-Clear-All-Undo()
+<%if [{!!ingredients}trim[]!is[blank]] %>
+  <$transclude $variable="ing-Save-Undo" reason="list cleared"/>
+  <$action-setfield $field="ingredients" $value=""/>
+  <<ing-Bump-Rev>>
+<%endif%>
+\end
+
+\procedure ing-Duplicate-Row()
+<$let
+  updatedIngs={{{ [f.duplicate-Line{!!ingredients},<rowIdx>] }}}
+>
+  <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+  <<ing-Bump-Rev>>
+</$let>
+\end
+
+\procedure ing-Add-Clean-Row()
+<$let
+  blankLine="|  |  |"
+  existing={{{ [{!!ingredients}trim[]] }}}
+  updatedIngs={{{ [<existing>!is[blank]addsuffix<f.lf>addsuffix<blankLine>] :else[<blankLine>] }}}
+>
+  <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+  <<ing-Bump-Rev>>
+</$let>
+\end
+
+\procedure ing-Paste-Append()
+<$let
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  pasteTemp=`$:/temp/recipe/editor/paste/$(draftKey)$`
+  ingModeState=`$:/temp/recipe/editor/ing-mode/$(draftKey)$`
+  rawPaste={{{ [<pasteTemp>get[text]] }}}
+  parsed={{{ [f.parse-Plain-Ing-List<rawPaste>] }}}
+  existing={{{ [{!!ingredients}trim[]] }}}
+  updatedIngs={{{ [<existing>!is[blank]addsuffix<f.lf>addsuffix<parsed>] :else[<parsed>] }}}
+>
+  <%if [<parsed>!is[blank]] %>
+    <$transclude $variable="ing-Save-Undo" reason="pasted list appended"/>
+    <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+    <$action-deletetiddler $tiddler=<<pasteTemp>>/>
+    <$action-setfield $tiddler=<<ingModeState>> text="visual"/>
+    <<ing-Bump-Rev>>
+  <%endif%>
+</$let>
+\end
+
+\procedure ing-Paste-Replace()
+<$let
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  pasteTemp=`$:/temp/recipe/editor/paste/$(draftKey)$`
+  ingModeState=`$:/temp/recipe/editor/ing-mode/$(draftKey)$`
+  rawPaste={{{ [<pasteTemp>get[text]] }}}
+  parsed={{{ [f.parse-Plain-Ing-List<rawPaste>] }}}
+>
+  <%if [<parsed>!is[blank]] %>
+    <$transclude $variable="ing-Save-Undo" reason="replaced from paste"/>
+    <$action-setfield $field="ingredients" $value=<<parsed>>/>
+    <$action-deletetiddler $tiddler=<<pasteTemp>>/>
+    <$action-setfield $tiddler=<<ingModeState>> text="visual"/>
+    <<ing-Bump-Rev>>
+  <%endif%>
+</$let>
+\end
+
+\procedure directions-Format-Steps()
+<$let
+  formatted={{{ [f.format-Lines-As-Steps{!!text}] }}}
+>
+  <$action-setfield $field="text" $value=<<formatted>>/>
+</$let>
+\end
+
+\procedure action-Quick-Create-Recipe()
+<$let
+  quickTitleTemp="$:/temp/recipe/quick-new-title"
+  rawTitle={{{ [<quickTitleTemp>get[text]trim[]] }}}
+>
+  <$transclude $variable="action-Create-Recipe" customTitle=<<rawTitle>>/>
+  <$action-deletetiddler $tiddler=<<quickTitleTemp>>/>
+</$let>
+\end

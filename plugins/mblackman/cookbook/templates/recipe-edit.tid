@@ -2,15 +2,21 @@ title: $:/plugins/mblackman/cookbook/ui/EditTemplate/recipe
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/cookbook/procedures]]
+\import [[$:/plugins/mblackman/cookbook/procedures-capture]]
 
 <$let
-  ingModeState={{{ [[$:/temp/recipe/editor/ing-mode/]addsuffix<currentTiddler>] }}}
-  revState={{{ [[$:/temp/recipe/editor/rev/]addsuffix<currentTiddler>] }}}
-  equipInputTemp={{{ [[$:/temp/recipe/editor/equip/]addsuffix<currentTiddler>] }}}
-  quickIngTemp={{{ [[$:/temp/recipe/editor/quick-ing/]addsuffix<currentTiddler>] }}}
-  draftBaseMod={{{ [{!!draft.of}get[modified]!is[blank]else[new]] }}}
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  ingModeState=`$:/temp/recipe/editor/ing-mode/$(draftKey)$`
+  ingMode={{{ [<ingModeState>get[text]match[bulk]then[bulk]] :else[<ingModeState>get[text]match[paste]then[paste]] :else[[visual]] }}}
+  pasteTemp=`$:/temp/recipe/editor/paste/$(draftKey)$`
+  undoState=`$:/temp/recipe/editor/undo-ing/$(draftKey)$`
+  revState=`$:/temp/recipe/editor/rev/$(draftKey)$`
+  equipInputTemp=`$:/temp/recipe/editor/equip/$(draftKey)$`
+  quickIngTemp=`$:/temp/recipe/editor/quick-ing/$(draftKey)$`
+  showRawState=`$:/temp/recipe/editor/show-raw/$(draftKey)$`
+  showRaw={{{ [<showRawState>get[text]match[yes]then[yes]else[no]] }}}
 >
-<div class="tw-recipe-container tw-recipe-editor suite-container">
+<div class={{{ [[tw-recipe-container tw-recipe-editor suite-container]] [<showRaw>match[yes]then[tw-recipe-show-raw]] +[join[ ]] }}}>
 
   <!-- 1. CLASSIFICATION, STATUS & RATING -->
   <div class="tw-recipe-editor-card suite-card">
@@ -61,42 +67,48 @@ type: text/vnd.tiddlywiki
     </div>
 
     <div class="tw-recipe-editor-grid-2">
-      <!-- Dish Type Input + Quick Chips -->
+      <!-- Dish Type Input + Collapsible Preset Chips -->
       <div class="tw-recipe-editor-field-block">
         <label class="tw-recipe-field-label">
           <span>Dish Type</span>
           <$edit-text field="dish-type" tag="input" class="suite-input tw-recipe-input" placeholder="e.g. Main, Baking, Sauce, Soup, Dessert..."/>
         </label>
-        <div class="tw-recipe-preset-chips">
-          <$list filter="[[Main]] [[Baking]] [[Sauce]] [[Side]] [[Soup]] [[Salad]] [[Breakfast]] [[Dessert]] [[Snack]] [[Drink]] [tag[Recipe]!has[draft.of]each[dish-type]get[dish-type]!is[blank]] +[unique[]]" variable="dt">
-            <$button
-              class={{{ [{!!dish-type}match<dt>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
-              aria-pressed={{{ [{!!dish-type}match<dt>then[true]else[false]] }}}
-            >
-              <$action-setfield $field="dish-type" $value=<<dt>>/>
-              <<dt>>
-            </$button>
-          </$list>
-        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Dish type presets</summary>
+          <div class="tw-recipe-preset-chips">
+            <$list filter="[[Main]] [[Baking]] [[Sauce]] [[Side]] [[Soup]] [[Salad]] [[Breakfast]] [[Dessert]] [[Snack]] [[Drink]] [tag[Recipe]!has[draft.of]each[dish-type]get[dish-type]!is[blank]] +[unique[]]" variable="dt">
+              <$button
+                class={{{ [{!!dish-type}match<dt>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+                aria-pressed={{{ [{!!dish-type}match<dt>then[true]else[false]] }}}
+              >
+                <$action-setfield $field="dish-type" $value=<<dt>>/>
+                <$text text=<<dt>>/>
+              </$button>
+            </$list>
+          </div>
+        </details>
       </div>
 
-      <!-- Cuisine Input + Quick Chips -->
+      <!-- Cuisine Input + Collapsible Preset Chips -->
       <div class="tw-recipe-editor-field-block">
         <label class="tw-recipe-field-label">
           <span>Cuisine / Style</span>
           <$edit-text field="cuisine" tag="input" class="suite-input tw-recipe-input" placeholder="e.g. Italian, Mexican, Japanese, French..."/>
         </label>
-        <div class="tw-recipe-preset-chips">
-          <$list filter="[[Italian]] [[Italian-American]] [[Mexican]] [[American]] [[Japanese]] [[Chinese]] [[Thai]] [[Indian]] [[French]] [[Mediterranean]] [tag[Recipe]!has[draft.of]each[cuisine]get[cuisine]!is[blank]] +[unique[]]" variable="cz">
-            <$button
-              class={{{ [{!!cuisine}match<cz>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
-              aria-pressed={{{ [{!!cuisine}match<cz>then[true]else[false]] }}}
-            >
-              <$action-setfield $field="cuisine" $value=<<cz>>/>
-              <<cz>>
-            </$button>
-          </$list>
-        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Cuisine presets</summary>
+          <div class="tw-recipe-preset-chips">
+            <$list filter="[[Italian]] [[Italian-American]] [[Mexican]] [[American]] [[Japanese]] [[Chinese]] [[Thai]] [[Indian]] [[French]] [[Mediterranean]] [tag[Recipe]!has[draft.of]each[cuisine]get[cuisine]!is[blank]] +[unique[]]" variable="cz">
+              <$button
+                class={{{ [{!!cuisine}match<cz>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+                aria-pressed={{{ [{!!cuisine}match<cz>then[true]else[false]] }}}
+              >
+                <$action-setfield $field="cuisine" $value=<<cz>>/>
+                <$text text=<<cz>>/>
+              </$button>
+            </$list>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -115,16 +127,19 @@ type: text/vnd.tiddlywiki
           <span>Prep Time</span>
           <$edit-text field="prep-time" tag="input" class="suite-input tw-recipe-input suite-tabular-nums" placeholder="e.g. 15 mins, 20 mins (+2h rise)"/>
         </label>
-        <div class="tw-recipe-preset-chips">
-          <$list filter="[[5 mins]] [[10 mins]] [[15 mins]] [[20 mins]] [[30 mins]] [[45 mins]] [[1 hr]]" variable="pt">
-            <$button
-              class={{{ [{!!prep-time}match<pt>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
-            >
-              <$action-setfield $field="prep-time" $value=<<pt>>/>
-              <span class="suite-tabular-nums"><<pt>></span>
-            </$button>
-          </$list>
-        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Prep presets</summary>
+          <div class="tw-recipe-preset-chips">
+            <$list filter="[[5 mins]] [[10 mins]] [[15 mins]] [[20 mins]] [[30 mins]] [[45 mins]] [[1 hr]]" variable="pt">
+              <$button
+                class={{{ [{!!prep-time}match<pt>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              >
+                <$action-setfield $field="prep-time" $value=<<pt>>/>
+                <span class="suite-tabular-nums"><$text text=<<pt>>/></span>
+              </$button>
+            </$list>
+          </div>
+        </details>
       </div>
 
       <!-- Cook Time -->
@@ -133,16 +148,19 @@ type: text/vnd.tiddlywiki
           <span>Cook Time</span>
           <$edit-text field="cook-time" tag="input" class="suite-input tw-recipe-input suite-tabular-nums" placeholder="e.g. 30 mins, 14 mins, 0 mins"/>
         </label>
-        <div class="tw-recipe-preset-chips">
-          <$list filter="[[0 mins]] [[10 mins]] [[15 mins]] [[20 mins]] [[30 mins]] [[45 mins]] [[1 hr]]" variable="ct">
-            <$button
-              class={{{ [{!!cook-time}match<ct>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
-            >
-              <$action-setfield $field="cook-time" $value=<<ct>>/>
-              <span class="suite-tabular-nums"><<ct>></span>
-            </$button>
-          </$list>
-        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Cook presets</summary>
+          <div class="tw-recipe-preset-chips">
+            <$list filter="[[0 mins]] [[10 mins]] [[15 mins]] [[20 mins]] [[30 mins]] [[45 mins]] [[1 hr]]" variable="ct">
+              <$button
+                class={{{ [{!!cook-time}match<ct>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              >
+                <$action-setfield $field="cook-time" $value=<<ct>>/>
+                <span class="suite-tabular-nums"><$text text=<<ct>>/></span>
+              </$button>
+            </$list>
+          </div>
+        </details>
       </div>
 
       <!-- Oven / Cooking Temp -->
@@ -151,16 +169,19 @@ type: text/vnd.tiddlywiki
           <span>Oven / Cooking Temp</span>
           <$edit-text field="oven-temp" tag="input" class="suite-input tw-recipe-input suite-tabular-nums" placeholder="e.g. 400°F / 205°C, Medium skillet"/>
         </label>
-        <div class="tw-recipe-preset-chips">
-          <$list filter="[[350°F / 175°C]] [[375°F / 190°C]] [[400°F / 205°C]] [[425°F / 220°C]] [[450°F / 230°C]] [[500°F / 260°C]] [[Stovetop]] [[No-Cook]]" variable="ot">
-            <$button
-              class={{{ [{!!oven-temp}match<ot>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
-            >
-              <$action-setfield $field="oven-temp" $value=<<ot>>/>
-              <span class="suite-tabular-nums"><<ot>></span>
-            </$button>
-          </$list>
-        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Temp presets</summary>
+          <div class="tw-recipe-preset-chips">
+            <$list filter="[[350°F / 175°C]] [[375°F / 190°C]] [[400°F / 205°C]] [[425°F / 220°C]] [[450°F / 230°C]] [[500°F / 260°C]] [[Stovetop]] [[No-Cook]]" variable="ot">
+              <$button
+                class={{{ [{!!oven-temp}match<ot>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              >
+                <$action-setfield $field="oven-temp" $value=<<ot>>/>
+                <span class="suite-tabular-nums"><$text text=<<ot>>/></span>
+              </$button>
+            </$list>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -170,7 +191,7 @@ type: text/vnd.tiddlywiki
         <span class="tw-recipe-field-label-text">Base Yield Amount (Number)</span>
         <div class="tw-recipe-stepper-row">
           <$button class="suite-btn tw-recipe-btn tw-recipe-stepper-btn" tooltip="Decrease base yield" aria-label="Decrease base yield">
-            <$let curSrv={{{ [{!!base-servings}!is[blank]else[4]] }}}>
+            <$let curSrv={{{ [{!!base-servings}trim[]regexp[^(?:\d+(?:\.\d+)?|\.\d+)$]compare:number:gt[0]else[4]] }}}>
               <$action-setfield $field="base-servings" $value={{{ [<curSrv>subtract[1]max[1]] }}}/>
             </$let>
             −
@@ -180,22 +201,25 @@ type: text/vnd.tiddlywiki
             <$edit-text field="base-servings" tag="input" class="suite-input tw-recipe-input tw-recipe-servings-input suite-tabular-nums" placeholder="4"/>
           </label>
           <$button class="suite-btn tw-recipe-btn tw-recipe-stepper-btn" tooltip="Increase base yield" aria-label="Increase base yield">
-            <$let curSrv={{{ [{!!base-servings}!is[blank]else[4]] }}}>
-              <$action-setfield $field="base-servings" $value={{{ [<curSrv>add[1]] }}}/>
+            <$let curSrv={{{ [{!!base-servings}trim[]regexp[^(?:\d+(?:\.\d+)?|\.\d+)$]compare:number:gt[0]else[4]] }}}>
+              <$action-setfield $field="base-servings" $value={{{ [<curSrv>add[1]max[1]] }}}/>
             </$let>
             +
           </$button>
+        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Yield presets</summary>
           <div class="tw-recipe-preset-chips">
             <$list filter="1 2 4 6 8 12" variable="srv">
               <$button
                 class={{{ [{!!base-servings}match<srv>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
               >
                 <$action-setfield $field="base-servings" $value=<<srv>>/>
-                <span class="suite-tabular-nums"><<srv>></span>
+                <span class="suite-tabular-nums"><$text text=<<srv>>/></span>
               </$button>
             </$list>
           </div>
-        </div>
+        </details>
       </div>
 
       <!-- Yield Unit -->
@@ -204,16 +228,19 @@ type: text/vnd.tiddlywiki
           <span>Yield Unit</span>
           <$edit-text field="yield-unit" tag="input" class="suite-input tw-recipe-input" placeholder="e.g. servings, loaves, 10-inch pizzas, cups..."/>
         </label>
-        <div class="tw-recipe-preset-chips">
-          <$list filter="[[servings]] [[portions]] [[pizzas]] [[loaves]] [[cups]] [[cookies]] [[jars]]" variable="yu">
-            <$button
-              class={{{ [{!!yield-unit}match<yu>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
-            >
-              <$action-setfield $field="yield-unit" $value=<<yu>>/>
-              <<yu>>
-            </$button>
-          </$list>
-        </div>
+        <details class="tw-recipe-preset-disclosure">
+          <summary>Unit presets</summary>
+          <div class="tw-recipe-preset-chips">
+            <$list filter="[[servings]] [[portions]] [[pizzas]] [[loaves]] [[cups]] [[cookies]] [[jars]]" variable="yu">
+              <$button
+                class={{{ [{!!yield-unit}match<yu>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              >
+                <$action-setfield $field="yield-unit" $value=<<yu>>/>
+                <$text text=<<yu>>/>
+              </$button>
+            </$list>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -222,15 +249,15 @@ type: text/vnd.tiddlywiki
   <div class="tw-recipe-editor-card suite-card">
     <div class="tw-recipe-editor-section-header">
       <h3 class="tw-recipe-section-title">3. Equipment &amp; Cookware</h3>
-      <span class="tw-recipe-editor-hint">Add tools with one click or type a name below—no brackets needed.</span>
+      <span class="tw-recipe-editor-hint">Add tools with one click or type a name below - no brackets needed.</span>
     </div>
 
     <!-- Active Equipment Chips -->
     <div class="tw-recipe-equip-active-list">
       <$list filter="[enlist{!!equipment}]" variable="eq" emptyMessage="<span class='tw-recipe-editor-empty-inline'>No equipment selected yet. Click a suggestion below or add your own.</span>">
         <span class="suite-badge suite-badge--accent tw-recipe-equip-edit-chip">
-          <span><<eq>></span>
-          <$button class="tw-recipe-chip-remove" tooltip={{{ [[Remove ]addsuffix<eq>] }}} aria-label={{{ [[Remove ]addsuffix<eq>] }}}>
+          <span><$text text=<<eq>>/></span>
+          <$button class="tw-recipe-chip-remove" tooltip=`Remove $(eq)$` aria-label=`Remove $(eq)$`>
             <$action-listops $field="equipment" $subfilter="-[<eq>]"/>
             ✕
           </$button>
@@ -252,47 +279,80 @@ type: text/vnd.tiddlywiki
     </div>
 
     <!-- Quick-Add Equipment Suggestions -->
-    <div class="tw-recipe-preset-chips tw-recipe-equip-suggestions">
-      <span class="tw-recipe-chip-group-label">Quick add:</span>
-      <$list filter="[[Chef's Knife]] [[Large Skillet]] [[10-Inch Cast Iron Skillet]] [[Dutch Oven]] [[Baking Sheet]] [[Digital Kitchen Scale]] [[Immersion Blender]] [[Mixing Bowl]] [[Saucepan]] [[Stand Mixer]] [[Wire Rack]] [tag[Recipe]!has[draft.of]get[equipment]enlist-input[]] +[unique[]sort[]] -[enlist{!!equipment}]" variable="sugEq">
-        <$button class="suite-chip tw-recipe-chip-xs" tooltip={{{ [[Add ]addsuffix<sugEq>] }}}>
-          <$action-listops $field="equipment" $subfilter="+[<sugEq>]"/>
-          + <<sugEq>>
-        </$button>
-      </$list>
-    </div>
+    <details class="tw-recipe-preset-disclosure">
+      <summary>Equipment suggestions</summary>
+      <div class="tw-recipe-preset-chips tw-recipe-equip-suggestions">
+        <$list filter="[[Chef's Knife]] [[Large Skillet]] [[10-Inch Cast Iron Skillet]] [[Dutch Oven]] [[Baking Sheet]] [[Digital Kitchen Scale]] [[Immersion Blender]] [[Mixing Bowl]] [[Saucepan]] [[Stand Mixer]] [[Wire Rack]] [tag[Recipe]!has[draft.of]get[equipment]enlist-input[]] +[unique[]sort[]] -[enlist{!!equipment}]" variable="sugEq">
+          <$button class="suite-chip tw-recipe-chip-xs" tooltip=`Add $(sugEq)$`>
+            <$action-listops $field="equipment" $subfilter="[<sugEq>]"/>
+            + <$text text=<<sugEq>>/>
+          </$button>
+        </$list>
+      </div>
+    </details>
   </div>
 
   <!-- 4. INTERACTIVE INGREDIENTS & SCALING BUILDER -->
+  <$let
+    draftBaseMod={{{ [{!!draft.of}get[modified]!is[blank]else[new]] }}}
+    draftStamp={{{ [{!!created}!is[blank]else<draftBaseMod>] }}}
+    rev={{{ [<revState>get[text]!is[blank]else[0]] }}}
+    lineCount={{{ [f.clean-Lines{!!ingredients}count[]] }}}
+    ingItemCount={{{ [f.clean-Lines{!!ingredients}] :filter[f.is-Section-Line<currentTiddler>count[]match[0]] +[count[]] }}}
+  >
   <div class="tw-recipe-editor-card suite-card">
     <div class="tw-recipe-editor-section-header">
       <div>
         <h3 class="tw-recipe-section-title">
           4. Ingredients &amp; Mise en Place List
-          <span class="suite-badge suite-tabular-nums"><$text text={{{ [{!!ingredients}splitregexp[\n]!is[blank]!prefix[#]count[]] }}}/> items</span>
+          <span class="suite-badge suite-tabular-nums"><$text text=<<ingItemCount>>/> items</span>
         </h3>
         <span class="tw-recipe-editor-hint">Supports whole numbers, decimals, and fractions (`1/2`, `1 1/2`) for live batch scaling.</span>
       </div>
       <div class="tw-recipe-ing-mode-switch" role="group" aria-label="Ingredient Editor Mode">
         <$button
-          class={{{ [<ingModeState>get[text]!match[bulk]then[suite-chip tw-recipe-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn]] }}}
-          aria-pressed={{{ [<ingModeState>get[text]!match[bulk]then[true]else[false]] }}}
+          class={{{ [<ingMode>match[visual]then[suite-chip tw-recipe-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn]] }}}
+          aria-pressed={{{ [<ingMode>match[visual]then[true]else[false]] }}}
         >
           <$action-setfield $tiddler=<<ingModeState>> text="visual"/>
           <<ing-Bump-Rev>>
-          Visual Row Builder
+          Visual
         </$button>
         <$button
-          class={{{ [<ingModeState>get[text]match[bulk]then[suite-chip tw-recipe-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn]] }}}
-          aria-pressed={{{ [<ingModeState>get[text]match[bulk]then[true]else[false]] }}}
+          class={{{ [<ingMode>match[paste]then[suite-chip tw-recipe-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn]] }}}
+          aria-pressed={{{ [<ingMode>match[paste]then[true]else[false]] }}}
+        >
+          <$action-setfield $tiddler=<<ingModeState>> text="paste"/>
+          Paste List
+        </$button>
+        <$button
+          class={{{ [<ingMode>match[bulk]then[suite-chip tw-recipe-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn]] }}}
+          aria-pressed={{{ [<ingMode>match[bulk]then[true]else[false]] }}}
         >
           <$action-setfield $tiddler=<<ingModeState>> text="bulk"/>
-          Bulk Text (Pipe Syntax)
+          Raw Bulk
         </$button>
       </div>
     </div>
 
-    <%if [<ingModeState>get[text]match[bulk]] %>
+    <!-- 1-LEVEL UNDO BAR -->
+    <%if [<undoState>is[tiddler]] %>
+      <div class="tw-recipe-undo-bar" role="status">
+        <span>
+          Ingredients updated (<$text text={{{ [<undoState>get[reason]!is[blank]else[previous list saved]] }}}/>).
+        </span>
+        <div class="tw-recipe-undo-bar-actions">
+          <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" actions=<<ing-Undo-Restore>>>
+            ↩ Undo
+          </$button>
+          <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-ghost" actions=<<ing-Undo-Dismiss>> tooltip="Dismiss undo notice" aria-label="Dismiss undo notice">
+            ✕
+          </$button>
+        </div>
+      </div>
+    <%endif%>
+
+    <%if [<ingMode>match[bulk]] %>
       <!-- BULK TEXT / PIPE SYNTAX MODE -->
       <div class="tw-recipe-ing-bulk-box">
         <div class="suite-panel-subtle tw-recipe-syntax-help">
@@ -303,6 +363,56 @@ type: text/vnd.tiddlywiki
           <$edit-text field="ingredients" tag="textarea" autoHeight="no" rows="6" class="suite-textarea tw-recipe-textarea tw-recipe-mono-textarea" placeholder="# Main Components&#10;400 | g | [[Bread Flour]] | sifted&#10;1/2 | tsp | [[Fine Sea Salt]] |"/>
         </label>
       </div>
+    <%elseif [<ingMode>match[paste]] %>
+      <!-- PLAIN-TEXT INGREDIENT PASTE / AUTO-PARSER MODE -->
+      <$let
+        rawPaste={{{ [<pasteTemp>get[text]] }}}
+        parsedPreview={{{ [f.parse-Plain-Ing-List<rawPaste>] }}}
+        parsedCount={{{ [f.clean-Lines<parsedPreview>] :filter[f.is-Section-Line<currentTiddler>count[]match[0]] +[count[]] }}}
+      >
+        <div class="tw-recipe-paste-panel">
+          <div class="suite-panel-subtle tw-recipe-syntax-help">
+            <strong>Plain-Text Auto-Parser:</strong> Paste copied recipe ingredients one per line (bullets, numbers, Unicode fractions like <code>1½</code>, trailing notes after <code>,</code> or in <code>(...)</code>, and <code>Section:</code> headings are parsed automatically).
+          </div>
+          <label class="tw-recipe-field-label">
+            <span class="tw-recipe-visually-hidden">Paste plain-text ingredients list</span>
+            <$edit-text tiddler=<<pasteTemp>> field="text" tag="textarea" autoHeight="no" rows="6" class="suite-textarea tw-recipe-textarea" placeholder="Paste ingredients one per line, e.g.&#10;Dough:&#10;- 400g bread flour, sifted&#10;- 1½ cups warm water&#10;- 2 cloves garlic (minced)"/>
+          </label>
+          <div class="tw-recipe-paste-preview">
+            <div class="tw-recipe-paste-preview-header">
+              <strong>Parsed Preview</strong>
+              <span class="suite-badge suite-tabular-nums"><$text text=<<parsedCount>>/> items</span>
+            </div>
+            <$list filter="[f.clean-Lines<parsedPreview>]" variable="pLine" emptyMessage="<span class='tw-recipe-editor-empty-inline'>Paste or type plain-text ingredient lines above to preview structured rows.</span>">
+              <div class="tw-recipe-paste-preview-line">
+                <code><$text text=<<pLine>>/></code>
+              </div>
+            </$list>
+          </div>
+          <div class="tw-recipe-ing-builder-footer">
+            <$button
+              class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary"
+              actions=<<ing-Paste-Append>>
+              disabled={{{ [<parsedPreview>is[blank]then[yes]else[no]] }}}
+            >
+              + Append Parsed
+            </$button>
+            <$button
+              class="suite-btn tw-recipe-btn"
+              actions=<<ing-Paste-Replace>>
+              disabled={{{ [<parsedPreview>is[blank]then[yes]else[no]] }}}
+            >
+              Replace All
+            </$button>
+            <%if [<rawPaste>trim[]!is[blank]] %>
+              <$button class="suite-btn tw-recipe-btn tw-recipe-btn-ghost">
+                <$action-deletetiddler $tiddler=<<pasteTemp>>/>
+                Clear Paste Box
+              </$button>
+            <%endif%>
+          </div>
+        </div>
+      </$let>
     <%else%>
       <!-- VISUAL ROW BUILDER MODE -->
       <div class="tw-recipe-ing-builder">
@@ -317,9 +427,8 @@ type: text/vnd.tiddlywiki
         <div class="tw-recipe-ing-builder-rows">
           <$list filter="[f.line-Indices{!!ingredients}]" variable="rowIdx" emptyMessage="<div class='suite-empty-state tw-recipe-ing-empty'>No ingredients yet. Use the Quick-Add bar or buttons below to add your first ingredient or section!</div>">
             <$let
-              rev={{{ [<revState>get[text]!is[blank]else[0]] }}}
-              rowTemp={{{ [[$:/temp/recipe/editor/row/]addsuffix<currentTiddler>addsuffix[/]addsuffix<draftBaseMod>addsuffix[/]addsuffix<rev>addsuffix[/]addsuffix<rowIdx>] }}}
-              isSection={{{ [f.line-At{!!ingredients},<rowIdx>prefix[#]then[yes]else[no]] }}}
+              rowTemp=`$:/temp/recipe/editor/row/$(draftKey)$/$(draftStamp)$/$(rev)$/$(rowIdx)$`
+              isSection={{{ [f.line-At{!!ingredients},<rowIdx>] :filter[f.is-Section-Line<currentTiddler>] +[then[yes]else[no]] }}}
             >
               <%if [<isSection>match[yes]] %>
                 <!-- SECTION HEADER ROW -->
@@ -339,8 +448,8 @@ type: text/vnd.tiddlywiki
                   </label>
                   <div class="tw-recipe-ing-row-actions">
                     <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Move-Up>> disabled={{{ [<rowIdx>match[1]then[yes]else[no]] }}} tooltip="Move row up" aria-label="Move section up">↑</$button>
-                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Move-Down>> disabled={{{ [{!!ingredients}splitregexp[\n]!is[blank]count[]match<rowIdx>then[yes]else[no]] }}} tooltip="Move row down" aria-label="Move section down">↓</$button>
-                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn tw-recipe-row-delete-btn" actions=<<ing-Delete-Row>> tooltip="Remove section" aria-label="Remove section">✕</$button>
+                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Move-Down>> disabled={{{ [<rowIdx>match<lineCount>then[yes]else[no]] }}} tooltip="Move row down" aria-label="Move section down">↓</$button>
+                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn tw-recipe-row-delete-btn" actions=<<ing-Delete-Row-Undo>> tooltip="Remove section" aria-label="Remove section">✕</$button>
                   </div>
                 </div>
               <%else%>
@@ -396,8 +505,9 @@ type: text/vnd.tiddlywiki
                   </label>
                   <div class="tw-recipe-ing-row-actions">
                     <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Move-Up>> disabled={{{ [<rowIdx>match[1]then[yes]else[no]] }}} tooltip="Move ingredient up" aria-label="Move ingredient up">↑</$button>
-                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Move-Down>> disabled={{{ [{!!ingredients}splitregexp[\n]!is[blank]count[]match<rowIdx>then[yes]else[no]] }}} tooltip="Move ingredient down" aria-label="Move ingredient down">↓</$button>
-                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn tw-recipe-row-delete-btn" actions=<<ing-Delete-Row>> tooltip="Remove ingredient" aria-label="Remove ingredient">✕</$button>
+                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Move-Down>> disabled={{{ [<rowIdx>match<lineCount>then[yes]else[no]] }}} tooltip="Move ingredient down" aria-label="Move ingredient down">↓</$button>
+                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn" actions=<<ing-Duplicate-Row>> tooltip="Duplicate ingredient row" aria-label="Duplicate ingredient row">⧉</$button>
+                    <$button class="suite-btn tw-recipe-btn tw-recipe-row-icon-btn tw-recipe-row-delete-btn" actions=<<ing-Delete-Row-Undo>> tooltip="Remove ingredient" aria-label="Remove ingredient">✕</$button>
                   </div>
                 </div>
               <%endif%>
@@ -416,44 +526,7 @@ type: text/vnd.tiddlywiki
               </label>
               <label class="tw-recipe-field-label">
                 <span>Unit</span>
-                <$select tiddler=<<quickIngTemp>> field="unit" default="" class="suite-select tw-recipe-select">
-                  <option value="">(None / Whole Item)</option>
-                  <optgroup label="Volume (Spoons &amp; Cups)">
-                    <option value="tsp">tsp (teaspoon)</option>
-                    <option value="tbsp">tbsp (tablespoon)</option>
-                    <option value="cup">cup</option>
-                    <option value="cups">cups</option>
-                    <option value="ml">ml</option>
-                    <option value="L">L (liter)</option>
-                    <option value="fl oz">fl oz</option>
-                    <option value="pint">pint</option>
-                    <option value="quart">quart</option>
-                  </optgroup>
-                  <optgroup label="Weight (Metric &amp; Imperial)">
-                    <option value="g">g (grams)</option>
-                    <option value="kg">kg (kilograms)</option>
-                    <option value="oz">oz (ounces)</option>
-                    <option value="lb">lb (pounds)</option>
-                  </optgroup>
-                  <optgroup label="Count &amp; Culinary">
-                    <option value="clove">clove</option>
-                    <option value="cloves">cloves</option>
-                    <option value="pinch">pinch</option>
-                    <option value="dash">dash</option>
-                    <option value="medium">medium</option>
-                    <option value="large">large</option>
-                    <option value="small">small</option>
-                    <option value="can">can</option>
-                    <option value="28-oz can">28-oz can</option>
-                    <option value="14-oz can">14-oz can</option>
-                    <option value="bunch">bunch</option>
-                    <option value="sprig">sprig</option>
-                    <option value="sprigs">sprigs</option>
-                    <option value="slice">slice</option>
-                    <option value="slices">slices</option>
-                    <option value="to taste">to taste</option>
-                  </optgroup>
-                </$select>
+                <$edit-text tiddler=<<quickIngTemp>> field="unit" tag="input" class="suite-input tw-recipe-input" placeholder="e.g. g, tbsp, cup, cloves"/>
               </label>
               <label class="tw-recipe-field-label">
                 <span>Ingredient Name</span>
@@ -471,18 +544,37 @@ type: text/vnd.tiddlywiki
             </div>
           </$keyboard>
 
+          <div class="tw-recipe-unit-presets" role="group" aria-label="Quick unit presets">
+            <span class="tw-recipe-chip-group-label">Unit:</span>
+            <$list filter="g ml tsp tbsp cup oz cloves medium" variable="qu">
+              <$button
+                class={{{ [<quickIngTemp>get[unit]match<qu>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+                aria-pressed={{{ [<quickIngTemp>get[unit]match<qu>then[true]else[false]] }}}
+              >
+                <$action-setfield $tiddler=<<quickIngTemp>> unit=<<qu>>/>
+                <$text text=<<qu>>/>
+              </$button>
+            </$list>
+          </div>
+
           <div class="tw-recipe-ing-builder-footer">
-            <$button class="suite-btn tw-recipe-btn" actions=<<ing-Add-Blank-Row>>>
-              + Add Blank Ingredient Row
+            <$button class="suite-btn tw-recipe-btn" actions=<<ing-Add-Clean-Row>>>
+              + Add Row
             </$button>
             <$button class="suite-btn tw-recipe-btn" actions=<<ing-Add-Section-Row>>>
               + Add Section Header (e.g. # Dough, # Sauce)
             </$button>
+            <%if [{!!ingredients}trim[]!is[blank]] %>
+              <$button class="suite-btn tw-recipe-btn tw-recipe-btn-ghost" actions=<<ing-Clear-All-Undo>>>
+                Clear All
+              </$button>
+            <%endif%>
           </div>
         </div>
       </div>
     <%endif%>
   </div>
+  </$let>
 
   <!-- 5. DIRECTIONS & STEP-BY-STEP INSTRUCTIONS -->
   <div class="tw-recipe-editor-card suite-card">
@@ -498,10 +590,13 @@ type: text/vnd.tiddlywiki
       <div class="tw-recipe-directions-helper-row">
         <span class="tw-recipe-chip-group-label">Insert structure:</span>
         <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small">
-          <$let nextText={{{ [{!!text}trim[]!is[blank]addsuffix<f.lf>addsuffix[# ''Step:'' ]] :else[[# ''Step:'' ]] }}}>
+          <$let nextText={{{ [{!!text}trim[]!is[blank]addsuffix<f.lf>addsuffix[# ]] :else[[# ]] }}}>
             <$action-setfield $field="text" $value=<<nextText>>/>
           </$let>
           + Numbered Step (#)
+        </$button>
+        <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" actions=<<directions-Format-Steps>> tooltip="Convert plain non-empty lines into numbered # steps">
+          Format Lines as Steps
         </$button>
         <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small">
           <$let nextText={{{ [{!!text}trim[]!is[blank]addsuffix<f.lf>addsuffix<f.lf>addsuffix[!!! Section Heading]addsuffix<f.lf>addsuffix<f.lf>addsuffix[# ]] :else[[!!! Directions]addsuffix<f.lf>addsuffix<f.lf>addsuffix[# ]] }}}>
@@ -528,25 +623,25 @@ type: text/vnd.tiddlywiki
         <div class="tw-recipe-directions-helper-row tw-recipe-link-chips-row">
           <span class="tw-recipe-chip-group-label">Append link to step:</span>
           <$list filter="[f.recipe-Ingredient-Names{!!ingredients}]" variable="ingName">
-            <$button class="suite-chip tw-recipe-chip-xs" tooltip={{{ [[Append ]addsuffix<ingName>addsuffix[ link to directions]] }}}>
+            <$button class="suite-chip tw-recipe-chip-xs" tooltip=`Append $(ingName)$ link to directions`>
               <$let
                 wrapped={{{ [f.wrap-Link<ingName>] }}}
                 nextText={{{ [{!!text}!is[blank]addsuffix[ ]addsuffix<wrapped>] :else[<wrapped>] }}}
               >
                 <$action-setfield $field="text" $value=<<nextText>>/>
               </$let>
-              🥘 <<ingName>>
+              🥘 <$text text=<<ingName>>/>
             </$button>
           </$list>
           <$list filter="[enlist{!!equipment}]" variable="eqName">
-            <$button class="suite-chip tw-recipe-chip-xs" tooltip={{{ [[Append ]addsuffix<eqName>addsuffix[ link to directions]] }}}>
+            <$button class="suite-chip tw-recipe-chip-xs" tooltip=`Append $(eqName)$ link to directions`>
               <$let
                 wrapped={{{ [f.wrap-Link<eqName>] }}}
                 nextText={{{ [{!!text}!is[blank]addsuffix[ ]addsuffix<wrapped>] :else[<wrapped>] }}}
               >
                 <$action-setfield $field="text" $value=<<nextText>>/>
               </$let>
-              🍳 <<eqName>>
+              🍳 <$text text=<<eqName>>/>
             </$button>
           </$list>
         </div>
@@ -591,6 +686,18 @@ type: text/vnd.tiddlywiki
         <$edit-text field="source-url" tag="input" type="url" class="suite-input tw-recipe-input" placeholder="https://..."/>
       </label>
     </div>
+  </div>
+
+  <!-- OPT-IN RAW FIELDS TOGGLE -->
+  <div class="tw-recipe-editor-footer suite-toolbar">
+    <$button
+      class={{{ [<showRaw>match[yes]then[suite-chip tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn tw-recipe-btn-small]] }}}
+      aria-pressed={{{ [<showRaw>match[yes]then[true]else[false]] }}}
+      tooltip="Toggle TiddlyWiki's native raw fields and tiddler type editor below"
+    >
+      <$action-setfield $tiddler=<<showRawState>> text={{{ [<showRaw>match[yes]then[no]else[yes]] }}}/>
+      <%if [<showRaw>match[yes]] %>Hide Raw Fields<%else%>Show Raw Fields<%endif%>
+    </$button>
   </div>
 
 </div>

@@ -3,26 +3,41 @@ caption: Kitchen Cookbook & Cook Log
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/cookbook/procedures]]
+\import [[$:/plugins/mblackman/cookbook/procedures-capture]]
 
 \procedure recipe-Filter-Row(recTitle)
 <$tiddler tiddler=<<recTitle>>>
+<$let
+  rowLogs={{{ [tag[CookLog]!has[draft.of]field:recipe<recTitle>!sort[cook-date]] }}}
+  rowCookCount={{{ [(rowLogs)count[]] }}}
+  rowLastCooked={{{ [(rowLogs)first[]get[cook-date]!is[blank]else[-]] }}}
+>
 <tr>
-  <th scope="row"><strong><$link to=<<recTitle>>><<recTitle>></$link></strong></th>
-  <td><%if [{!!dish-type}!is[blank]] %><span class="suite-badge suite-badge--accent">{{!!dish-type}}</span><%else%>—<%endif%></td>
-  <td><%if [{!!cuisine}!is[blank]] %>{{!!cuisine}}<%else%>—<%endif%></td>
-  <td><%if [{!!status}!is[blank]] %><span class={{{ [[suite-badge]] [{!!status}match[Staple]then[suite-badge--success]] [{!!status}match[Tested]then[suite-badge--info]] +[join[ ]] }}}>{{!!status}}</span><%else%>—<%endif%></td>
-  <td class="suite-tabular-nums"><%if [{!!rating}!is[blank]] %><span class="suite-badge suite-badge--warning suite-tabular-nums">★ {{!!rating}}/5</span><%else%>—<%endif%></td>
-  <td class="suite-tabular-nums"><$text text={{{ [tag[CookLog]field:recipe<recTitle>count[]] }}}/>×</td>
-  <td class="suite-tabular-nums"><$text text={{{ [tag[CookLog]field:recipe<recTitle>!sort[cook-date]first[]get[cook-date]else[—]] }}}/></td>
+  <th scope="row"><strong><$link to=<<recTitle>>><$text text=<<recTitle>>/></$link></strong></th>
+  <td><%if [{!!dish-type}!is[blank]] %><span class="suite-badge suite-badge--accent"><$text text={{!!dish-type}}/></span><%else%>-<%endif%></td>
+  <td><%if [{!!cuisine}!is[blank]] %><$text text={{!!cuisine}}/><%else%>-<%endif%></td>
+  <td><%if [{!!status}!is[blank]] %><span class={{{ [[suite-badge]] [{!!status}match[Staple]then[suite-badge--success]] [{!!status}match[Tested]then[suite-badge--info]] +[join[ ]] }}}><$text text={{!!status}}/></span><%else%>-<%endif%></td>
+  <td class="suite-tabular-nums"><%if [{!!rating}!is[blank]] %><span class="suite-badge suite-badge--warning suite-tabular-nums">★ <$text text={{!!rating}}/>/5</span><%else%>-<%endif%></td>
+  <td class="suite-tabular-nums"><$text text=<<rowCookCount>>/>×</td>
+  <td class="suite-tabular-nums"><$text text=<<rowLastCooked>>/></td>
 </tr>
+</$let>
 </$tiddler>
 \end
 
 <div class="tw-recipe-dashboard tw-recipe-container suite-container">
   <div class="tw-recipe-dashboard-header suite-toolbar">
-    <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Create-Recipe>>>
-      + Create New Recipe
-    </$button>
+    <div class="tw-recipe-quick-capture">
+      <$keyboard key="enter" actions=<<action-Quick-Create-Recipe>>>
+        <label class="tw-recipe-field-label tw-recipe-quick-capture-label">
+          <span class="tw-recipe-visually-hidden">New recipe title</span>
+          <$edit-text tiddler="$:/temp/recipe/quick-new-title" field="text" tag="input" class="suite-input tw-recipe-input" placeholder="New recipe title (optional)..."/>
+        </label>
+      </$keyboard>
+      <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Quick-Create-Recipe>>>
+        + New Recipe
+      </$button>
+    </div>
   </div>
   <h3 id="cookbook-recipes-heading" class="tw-recipe-section-title">Filter Recipes</h3>
   <$let
@@ -40,8 +55,8 @@ type: text/vnd.tiddlywiki
         <span>Dish Type</span>
         <$select tiddler=<<filterState>> field="dish-type" default="" class="suite-select tw-recipe-select">
           <option value="">All Types</option>
-          <$list filter="[tag[Recipe]each[dish-type]get[dish-type]!is[blank]sort[]]" variable="dt">
-            <option value=<<dt>>><<dt>></option>
+          <$list filter="[tag[Recipe]!has[draft.of]each[dish-type]get[dish-type]!is[blank]] [<selType>!is[blank]] +[unique[]sort[]]" variable="dt">
+            <option value=<<dt>>><$text text=<<dt>>/></option>
           </$list>
         </$select>
       </label>
@@ -98,17 +113,31 @@ type: text/vnd.tiddlywiki
         <$list filter="[tag[CookLog]!has[draft.of]!sort[cook-date]limit[10]]" variable="log" emptyMessage="<tr><td colspan='5' class='tw-recipe-table-empty'>No cook sessions logged yet.</td></tr>">
           <$tiddler tiddler=<<log>>>
             <tr>
-              <th scope="row" class="suite-tabular-nums"><$link to=<<log>>>{{!!cook-date}}</$link></th>
-              <td><$link to={{!!recipe}}>{{!!recipe}}</$link></td>
-              <td class="suite-tabular-nums">{{!!scale-used}}</td>
-              <td class="suite-tabular-nums"><span class="suite-badge suite-badge--warning suite-tabular-nums">★ {{!!session-rating}}/5</span></td>
+              <th scope="row" class="suite-tabular-nums"><$link to=<<log>>><$text text={{{ [{!!cook-date}!is[blank]else<log>] }}}/></$link></th>
+              <td>
+                <%if [{!!recipe}!is[blank]] %>
+                  <$link to={{!!recipe}}><$text text={{!!recipe}}/></$link>
+                <%else%>
+                  -
+                <%endif%>
+              </td>
+              <td class="suite-tabular-nums"><%if [{!!scale-used}!is[blank]] %><$text text={{!!scale-used}}/><%else%>-<%endif%></td>
+              <td class="suite-tabular-nums">
+                <%if [{!!session-rating}!is[blank]] %>
+                  <span class="suite-badge suite-badge--warning suite-tabular-nums">★ <$text text={{!!session-rating}}/>/5</span>
+                <%else%>
+                  -
+                <%endif%>
+              </td>
               <td>
                 <%if [{!!next-time}!is[blank]] %>
-                  <strong>Next time:</strong> {{!!next-time}}
+                  <strong>Next time:</strong> <$text text={{!!next-time}}/>
+                <%elseif [{!!verdict}!is[blank]] %>
+                  <$text text={{!!verdict}}/>
                 <%elseif [{!!modifications}!is[blank]] %>
-                  {{!!modifications}}
+                  <$text text={{!!modifications}}/>
                 <%else%>
-                  <$text text={{{ [{!!text}splitregexp[\n]first[]] }}}/>
+                  <$text text={{{ [{!!text}splitregexp[\r?\n]trim[]!is[blank]first[]else[-]] }}}/>
                 <%endif%>
               </td>
             </tr>

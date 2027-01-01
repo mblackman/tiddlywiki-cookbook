@@ -1,16 +1,21 @@
 title: $:/plugins/mblackman/cookbook/ui/Buttons/new-recipe
 tags: $:/tags/PageControls
-caption: {{$:/core/images/new-button}} New Recipe
+caption: {{$:/plugins/mblackman/cookbook/images/new-recipe-icon}} New Recipe
 description: Create a new structured Recipe tiddler
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/cookbook/procedures]]
 \whitespace trim
-<$button tooltip="Create a new Recipe" aria-label="New Recipe" class=<<tv-config-toolbar-class>> actions=<<action-Create-Recipe>>>
+<$let
+  shortcutKey={{{ [[$:/config/shortcuts/cookbook-new-recipe]get[text]trim[]] }}}
+  btnTooltip={{{ [<shortcutKey>!is[blank]addprefix[Create a new Recipe (]addsuffix[)]] :else[[Create a new Recipe]] }}}
+>
+<$button tooltip=<<btnTooltip>> aria-label="New Recipe" class=<<tv-config-toolbar-class>> actions=<<action-Create-Recipe>>>
   <%if [<tv-config-toolbar-icons>match[yes]] %>
-    {{$:/core/images/new-button}}
+    {{$:/plugins/mblackman/cookbook/images/new-recipe-icon}}
   <%endif%>
   <%if [<tv-config-toolbar-text>match[yes]] %>
     <span class="tc-btn-text">New Recipe</span>
   <%endif%>
 </$button>
+</$let>

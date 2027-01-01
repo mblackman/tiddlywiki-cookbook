@@ -4,12 +4,21 @@ caption: Cookbook
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/cookbook/procedures]]
+\import [[$:/plugins/mblackman/cookbook/procedures-capture]]
 
 <div class="tw-recipe-sidebar tw-recipe-container suite-container" data-suite-density="compact">
-  <div class="tw-recipe-sidebar-actions suite-toolbar">
-    <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Create-Recipe>>>
+  <div class="tw-recipe-quick-capture">
+    <$keyboard key="enter" actions=<<action-Quick-Create-Recipe>>>
+      <label class="tw-recipe-field-label tw-recipe-quick-capture-label">
+        <span class="tw-recipe-visually-hidden">New recipe title</span>
+        <$edit-text tiddler="$:/temp/recipe/quick-new-title" field="text" tag="input" class="suite-input tw-recipe-input" placeholder="New recipe title (optional)..."/>
+      </label>
+    </$keyboard>
+    <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Quick-Create-Recipe>>>
       + New Recipe
     </$button>
+  </div>
+  <div class="tw-recipe-sidebar-actions suite-toolbar">
     <$button class="suite-btn tw-recipe-btn" tooltip="Open full Cookbook Dashboard in story river">
       <$action-navigate $to="$:/plugins/mblackman/cookbook/dashboard"/>
       Open Dashboard
@@ -20,6 +29,7 @@ type: text/vnd.tiddlywiki
     selType={{{ [<filterState>get[dish-type]] }}}
     selStatus={{{ [<filterState>get[status]] }}}
     selQuery={{{ [<filterState>get[search]trim[]] }}}
+    matchedRecipes={{{ [tag[Recipe]!has[draft.of]] :filter[f.filter-By-Type<selType>] :filter[f.filter-By-Status<selStatus>] :filter[f.filter-By-Query<selQuery>] +[sort[title]] }}}
   >
     <div class="tw-recipe-sidebar-filters suite-panel-subtle">
       <label class="tw-recipe-field-label">
@@ -31,8 +41,8 @@ type: text/vnd.tiddlywiki
           <span>Type</span>
           <$select tiddler=<<filterState>> field="dish-type" default="" class="suite-select tw-recipe-select">
             <option value="">All Types</option>
-            <$list filter="[tag[Recipe]each[dish-type]get[dish-type]!is[blank]sort[]]" variable="dt">
-              <option value=<<dt>>><<dt>></option>
+            <$list filter="[tag[Recipe]!has[draft.of]each[dish-type]get[dish-type]!is[blank]] [<selType>!is[blank]] +[unique[]sort[]]" variable="dt">
+              <option value=<<dt>>><$text text=<<dt>>/></option>
             </$list>
           </$select>
         </label>
@@ -57,31 +67,31 @@ type: text/vnd.tiddlywiki
       <div class="tw-recipe-sidebar-heading-row">
         <h3 class="tw-recipe-sidebar-heading">Recipes</h3>
         <span class="suite-badge suite-tabular-nums">
-          <$text text={{{ [tag[Recipe]!has[draft.of]] :filter[f.filter-By-Type<selType>] :filter[f.filter-By-Status<selStatus>] :filter[f.filter-By-Query<selQuery>] +[count[]] }}}/>
+          <$text text={{{ [(matchedRecipes)count[]] }}}/>
         </span>
       </div>
       <div class="tw-recipe-sidebar-list">
-        <$list filter="[tag[Recipe]!has[draft.of]] :filter[f.filter-By-Type<selType>] :filter[f.filter-By-Status<selStatus>] :filter[f.filter-By-Query<selQuery>] +[sort[title]]" variable="rec" emptyMessage="<div class='suite-empty-state tw-recipe-sidebar-empty'>No matching recipes found.</div>">
+        <$list filter="[(matchedRecipes)]" variable="rec" emptyMessage="<div class='suite-empty-state tw-recipe-sidebar-empty'>No matching recipes found.</div>">
           <$tiddler tiddler=<<rec>>>
-            <$let cookCount={{{ [tag[CookLog]field:recipe<rec>count[]] }}}>
+            <$let cookCount={{{ [tag[CookLog]!has[draft.of]field:recipe<rec>count[]] }}}>
               <article class="tw-recipe-sidebar-card suite-card suite-card--compact">
                 <div class="tw-recipe-sidebar-card-top">
-                  <strong class="tw-recipe-sidebar-card-title"><$link to=<<rec>>><<rec>></$link></strong>
+                  <strong class="tw-recipe-sidebar-card-title"><$link to=<<rec>>><$text text=<<rec>>/></$link></strong>
                   <%if [{!!rating}!is[blank]] %>
-                    <span class="suite-badge suite-badge--warning suite-tabular-nums">★ {{!!rating}}/5</span>
+                    <span class="suite-badge suite-badge--warning suite-tabular-nums">★ <$text text={{!!rating}}/>/5</span>
                   <%endif%>
                 </div>
                 <div class="tw-recipe-sidebar-card-meta suite-tag-list">
                   <%if [{!!dish-type}!is[blank]] %>
-                    <span class="suite-badge suite-badge--accent">{{!!dish-type}}</span>
+                    <span class="suite-badge suite-badge--accent"><$text text={{!!dish-type}}/></span>
                   <%endif%>
                   <%if [{!!status}!is[blank]] %>
-                    <span class={{{ [[suite-badge]] [{!!status}match[Staple]then[suite-badge--success]] [{!!status}match[Tested]then[suite-badge--info]] +[join[ ]] }}}>{{!!status}}</span>
+                    <span class={{{ [[suite-badge]] [{!!status}match[Staple]then[suite-badge--success]] [{!!status}match[Tested]then[suite-badge--info]] +[join[ ]] }}}><$text text={{!!status}}/></span>
                   <%endif%>
                   <%if [{!!cuisine}!is[blank]] %>
-                    <span class="tw-recipe-sidebar-cuisine">{{!!cuisine}}</span>
+                    <span class="tw-recipe-sidebar-cuisine"><$text text={{!!cuisine}}/></span>
                   <%endif%>
-                  <span class="tw-recipe-sidebar-count suite-tabular-nums"><<cookCount>>×</span>
+                  <span class="tw-recipe-sidebar-count suite-tabular-nums"><$text text=<<cookCount>>/>×</span>
                 </div>
               </article>
             </$let>
@@ -99,24 +109,32 @@ type: text/vnd.tiddlywiki
         <$tiddler tiddler=<<log>>>
           <article class="tw-recipe-sidebar-card suite-card suite-card--compact">
             <div class="tw-recipe-sidebar-card-top">
-              <strong class="suite-tabular-nums"><$link to=<<log>>>{{!!cook-date}}</$link></strong>
+              <strong class="suite-tabular-nums"><$link to=<<log>>><$text text={{{ [{!!cook-date}!is[blank]else<log>] }}}/></$link></strong>
               <%if [{!!session-rating}!is[blank]] %>
-                <span class="suite-badge suite-badge--warning suite-tabular-nums">★ {{!!session-rating}}/5</span>
+                <span class="suite-badge suite-badge--warning suite-tabular-nums">★ <$text text={{!!session-rating}}/>/5</span>
               <%endif%>
             </div>
-            <div class="tw-recipe-sidebar-log-recipe">
-              <$link to={{!!recipe}}>{{!!recipe}}</$link>
-              <%if [{!!scale-used}!is[blank]] %>
-                <span class="tw-recipe-sidebar-count suite-tabular-nums">({{!!scale-used}})</span>
-              <%endif%>
-            </div>
+            <%if [{!!recipe}!is[blank]] [{!!scale-used}!is[blank]] +[count[]compare:number:gt[0]] %>
+              <div class="tw-recipe-sidebar-log-recipe">
+                <%if [{!!recipe}!is[blank]] %>
+                  <$link to={{!!recipe}}><$text text={{!!recipe}}/></$link>
+                <%endif%>
+                <%if [{!!scale-used}!is[blank]] %>
+                  <span class="tw-recipe-sidebar-count suite-tabular-nums">(<$text text={{!!scale-used}}/>)</span>
+                <%endif%>
+              </div>
+            <%endif%>
             <%if [{!!next-time}!is[blank]] %>
               <div class="tw-recipe-sidebar-log-note">
-                <strong>Next time:</strong> {{!!next-time}}
+                <strong>Next time:</strong> <$text text={{!!next-time}}/>
+              </div>
+            <%elseif [{!!verdict}!is[blank]] %>
+              <div class="tw-recipe-sidebar-log-note">
+                <$text text={{!!verdict}}/>
               </div>
             <%elseif [{!!modifications}!is[blank]] %>
               <div class="tw-recipe-sidebar-log-note">
-                {{!!modifications}}
+                <$text text={{!!modifications}}/>
               </div>
             <%endif%>
           </article>
