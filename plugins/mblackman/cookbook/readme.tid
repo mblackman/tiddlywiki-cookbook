@@ -1,25 +1,32 @@
 title: $:/plugins/mblackman/cookbook/readme
 type: text/vnd.tiddlywiki
 
-! Cookbook — Recipe Manager & Post-Cook Journal
+! Cookbook - Recipe Manager & Post-Cook Journal
 
-''Cookbook'' (`$:/plugins/mblackman/cookbook`) provides a native TiddlyWiki 5.4+ recipe workspace with live batch scaling, interactive *mise en place* checklists, countertop Cook Mode, and linked post-cook iteration logs.
+''Cookbook'' (`$:/plugins/mblackman/cookbook`) provides a native TiddlyWiki 5.4+ recipe workspace built around three workflows: fast recipe capture, hands-free countertop cooking, and post-cook testing iteration.
 
 ---
 
 !! Key Features
 
-* ''View & Edit Template Body Cascades (`Recipe` & `CookLog`)'': Automatically renders any tiddler tagged `Recipe` in a two-column cooking workspace, any `CookLog` as a structured session report, and provides a guided 6-section Recipe Editor (status/rating pills, timing & yield steppers, equipment chip picker, visual ingredient row builder with bulk pipe-syntax toggle, and direction step/link helpers) plus a guided CookLog Editor when editing.
-* ''Live Batch Scaling (`½×` to `3×`)'': Scales `base-servings` and pipe-delimited or inline `<<ing>>` ingredient quantities on the fly (including decimals and fractions like `1/2` or `1 1/2`).
-* ''Ephemeral Mise en Place Checklists'': Check off prepped ingredients in `$:/temp/recipe/mise/...` without dirtying the recipe's modification timestamp.
-* ''Countertop Cook Mode'': Enlarges typography and promotes all interactive controls to `44px` touch targets (`data-suite-density="touch"`).
-* ''Pinned Kitchen Tweaks & Iteration History'': Record post-cook logs inline and promote `"Next Time"` lessons directly to the recipe's top callout banner with one click.
+* ''Fast Capture & Guided Editing'':
+** ''Quick New Recipe'': Create a titled recipe directly from the Dashboard or Sidebar quick-capture bar, or press `alt-shift-R` from anywhere in your wiki.
+** ''6-Section Guided Recipe Editor'': Compact collapsible preset disclosures keep status, ratings, timing, equipment, ingredients, and directions immediately reachable without vertical scroll bloat.
+** ''Plain-Text Ingredient Paste & Visual Builder'': Switch seamlessly between Visual rows (with free-text units + quick unit preset chips, row duplication, and 1-level Undo), Plain-Text Paste with live structured preview, and Raw Bulk pipe syntax.
+** ''Fast Directions Formatting'': Append clean numbered steps or convert plain lines into `# ` numbered steps in one click.
+* ''Active Cooking & Countertop Mode'':
+** ''Live Batch Scaling & Kitchen Fractions'': Scale `base-servings` and pipe-delimited or inline `<<ing>>` amounts with multiplier presets, a Target-Yield `- / +` stepper, or a custom multiplier. Volume units display clean culinary fractions (`¼`, `⅓`, `½`, `⅔`, `¾`) while weights remain decimal, paired with a high-visibility active-scale badge.
+** ''Cook Mode & Sticky Countertop Bar'': Enlarges typography and promotes all controls to `44px` touch targets (`data-suite-density="touch"`). On narrow screens and in Cook Mode, a sticky countertop bar keeps scale status, prep/step progress, and a scrollable ''Peek Ingredients'' drawer within reach while scrolling directions.
+** ''Ephemeral Mise en Place & Step Checkoffs'': Check off prepped ingredients and `# ` direction steps in `$:/temp/recipe/*` without dirtying recipe modification timestamps. Includes active-step highlighting, `Hide Done` filtering, one-tap `Reset Session`, and an ink-friendly print stylesheet.
+* ''Recipe Testing & Iteration History'':
+** ''Inline Quick Log'': Open Quick Log right beneath the recipe header with 1-tap `1-5` star pills, quick verdict chips, auto-filled active scale, and post-save toggles to pin `"For Next Time"` and sync recipe rating/status.
+** ''Cook Log Analytics & Tweak Promotion'': View aggregate cook stats (`Cooked N× · Avg ★ X.X/5`), chronological attempt numbers, rating-accented cards, folded older sessions, and one-click `Pin Next Time`, `Pin Mod`, and `Apply to Notes` actions. Renaming a recipe safely cascades linked `CookLog` references.
 
 ---
 
 !! Ingredient Syntax
 
-Populate the `ingredients` field using `qty | unit | item | optional note` per line, with `# Section Name` for sub-headings:
+Populate the `ingredients` field using `qty | unit | item | optional note` per line, with `# Section Name` for sub-headings (or paste a plain-text grocery list into the editor's ''Paste List'' tab):
 
 ```text
 # Dough (70% Hydration)

@@ -3,8 +3,6 @@ tags: $:/tags/ControlPanel/SettingsTab
 caption: Cookbook
 type: text/vnd.tiddlywiki
 
-\define config-base() $:/config/cookbook/
-
 <div class="tw-recipe-container suite-container">
   <p class="tw-recipe-config-intro">Manage default values and presets for new <strong>Recipe</strong> and <strong>CookLog</strong> tiddlers created by Cookbook.</p>
   <h3 class="tw-recipe-section-title">New Recipe Defaults</h3>
@@ -58,4 +56,5 @@ type: text/vnd.tiddlywiki
       </$select>
     </label>
   </div>
+  <p class="tw-recipe-editor-hint tw-recipe-config-row-spaced">Tip: Press <code>alt-shift-R</code> anywhere to create a new recipe, or customize <code>cookbook-new-recipe</code> under Control Panel &gt; Keyboard Shortcuts.</p>
 </div>

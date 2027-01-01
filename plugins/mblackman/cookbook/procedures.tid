@@ -2,12 +2,32 @@ title: $:/plugins/mblackman/cookbook/procedures
 tags: $:/tags/Global
 type: text/vnd.tiddlywiki
 
+\function f.recipe-Key(title)
+[<title>search-replace:g[%],[%25]search-replace:g[/],[%2F]]
+\end
+
+\function f.pos-Num(val)
+[<val>trim[]regexp[^(?:\d+(?:\.\d+)?|\.\d+)$]compare:number:gt[0]compare:number:lt[1000000000]]
+\end
+
+\function f.clean-Scale-Factor(raw)
+[f.pos-Num<raw>] :else[[1]]
+\end
+
+\function f.scale-Factor-Div(base, target)
+[f.pos-Num<target>divide<base>]
+\end
+
 \function f.scale-Factor(baseServings, targetServings)
-[<targetServings>!is[blank]divide<baseServings>] :else[[1]]
+[f.pos-Num<baseServings>] :map:flat[f.scale-Factor-Div<currentTiddler>,<targetServings>] +[!is[blank]] :else[[1]]
+\end
+
+\function f.eval-Frac-Inner(frac)
+=[<frac>split[/]first[]trim[]] =[<frac>split[/]last[]trim[]power[-1]] +[product[]]
 \end
 
 \function f.eval-Frac(frac)
-[<frac>split[/]first[]trim[]] [<frac>split[/]last[]trim[]power[-1]] +[product[]]
+[<frac>trim[]regexp[^\d+\/(?!0+$)\d+$]] :then[f.eval-Frac-Inner<frac>]
 \end
 
 \function f.eval-Token(tok)
@@ -16,8 +36,203 @@ type: text/vnd.tiddlywiki
 :else[<tok>trim[]]
 \end
 
+\function f.normalize-Qty(qty)
+[<qty>search-replace:g[½],[ 1/2]search-replace:g[¼],[ 1/4]search-replace:g[¾],[ 3/4]search-replace:g[⅓],[ 1/3]search-replace:g[⅔],[ 2/3]search-replace:g[⅛],[ 1/8]search-replace:g[⅜],[ 3/8]search-replace:g[⅝],[ 5/8]search-replace:g[⅞],[ 7/8]search-replace:g:regexp[\s+],[ ]trim[]]
+\end
+
+\function f.scale-Qty-Sum(normQty)
+[<normQty>split[ ]!is[blank]] :map[f.eval-Token<currentTiddler>] +[sum[]]
+\end
+
+\function f.scale-Qty-Calc(normQty, factor)
+=[f.scale-Qty-Sum<normQty>] =[f.clean-Scale-Factor<factor>] +[product[]multiply[100]round[]divide[100]]
+\end
+
 \function f.scale-Qty(qty, factor)
-[<qty>trim[]split[ ]!is[blank]] :map[f.eval-Token<currentTiddler>] +[sum[]multiply<factor>multiply[100]round[]divide[100]]
+[f.normalize-Qty<qty>regexp[^(?:\d+(?:\.\d+)?|\.\d+|(?:\d+ )?\d+\/(?!0+$)\d+)$]] :map:flat[f.scale-Qty-Calc<currentTiddler>,<factor>] +[!is[blank]] :else[<qty>trim[]]
+\end
+
+\function f.is-Kitchen-Frac-Unit(unit)
+[<unit>trim[]is[blank]then[yes]] :else[<unit>trim[]lowercase[]regexp[^(tsp|tbsp|cups?|fl\s+oz|pt|qt|sticks?|cloves?)$]then[yes]]
+\end
+
+\function f.snap-Kitchen-Glyph(rem)
+[<rem>compare:number:gteq[0.085]compare:number:lteq[0.165]then[⅛]]
+:else[<rem>compare:number:gteq[0.21]compare:number:lteq[0.29]then[¼]]
+:else[<rem>compare:number:gteq[0.2933]compare:number:lt[0.3542]then[⅓]]
+:else[<rem>compare:number:gteq[0.3542]compare:number:lteq[0.415]then[⅜]]
+:else[<rem>compare:number:gteq[0.46]compare:number:lteq[0.54]then[½]]
+:else[<rem>compare:number:gteq[0.585]compare:number:lt[0.6458]then[⅝]]
+:else[<rem>compare:number:gteq[0.6458]compare:number:lteq[0.7067]then[⅔]]
+:else[<rem>compare:number:gteq[0.71]compare:number:lteq[0.79]then[¾]]
+:else[<rem>compare:number:gteq[0.835]compare:number:lteq[0.915]then[⅞]]
+\end
+
+\function f.format-Kitchen-Frac(whole, rem)
+[f.snap-Kitchen-Glyph<rem>] :map[<whole>compare:number:gt[0]addsuffix<currentTiddler>else<currentTiddler>]
+\end
+
+\function f.format-Kitchen-Parts(val, whole, rem)
+[<rem>compare:number:gteq[0.96]then<whole>add[1]]
+:else[<rem>compare:number:lteq[0.04]then<whole>compare:number:gt[0]]
+:else[f.format-Kitchen-Frac<whole>,<rem>]
+:else[<val>trim[]]
+\end
+
+\function f.format-Kitchen-With-Whole(val, whole)
+[<val>subtract<whole>multiply[10000]round[]divide[10000]] :map:flat[f.format-Kitchen-Parts<val>,<whole>,<currentTiddler>]
+\end
+
+\function f.format-Kitchen-Num(val)
+[<val>floor[]] :map:flat[f.format-Kitchen-With-Whole<val>,<currentTiddler>]
+\end
+
+\function f.format-Kitchen-Qty(val, unit)
+[f.pos-Num<val>] :filter[f.is-Kitchen-Frac-Unit<unit>] :map:flat[f.format-Kitchen-Num<currentTiddler>] +[!is[blank]] :else[<val>trim[]]
+\end
+
+\function f.step-Lines(raw)
+=[<raw>splitregexp[\r?\n]trim[]prefix[# ]]
+\end
+
+\function f.step-Count(raw)
+=[f.step-Lines<raw>] +[count[]]
+\end
+
+\function f.step-Body(line)
+[<line>trim[]removeprefix[# ]trim[]]
+\end
+
+\function f.first-Unchecked-Step(stepsPrefix, stepCount)
+[f.line-Range<stepCount>] :filter[<stepsPrefix>addsuffix<currentTiddler>get[status]else[open]!match[done]] +[first[]]
+\end
+
+\function f.is-Step-Line(line)
+[<line>trim[]prefix[# ]then[yes]]
+\end
+
+\function f.is-Heading-Line(line)
+[<line>trim[]regexp[^!{1,6}(?!!)\s*\S]then[yes]]
+\end
+
+\function f.heading-Text(line)
+[<line>trim[]search-replace::regexp[^!{1,6}\s*],[]trim[]]
+\end
+
+\function f.is-Step-Or-Heading(line)
+[f.is-Step-Line<line>] :else[f.is-Heading-Line<line>]
+\end
+
+\function f.is-Directions-Heading(line)
+[<line>trim[]lowercase[]regexp[^!+\s*(?:directions|instructions|method|steps|preparation(?:\s*&\s*cooking)?\s*steps)\s*$]then[yes]]
+\end
+
+\function f.after-Range(idx, total)
+[<idx>compare:number:lt<total>add[1]] :map:flat[range<currentTiddler>,<total>]
+\end
+
+\function f.clean-Line-Count(raw)
+=[f.clean-Lines<raw>] +[count[]]
+\end
+
+\function f.is-Step-At(raw, idx)
+[f.line-At<raw>,<idx>] :filter[f.is-Step-Line<currentTiddler>]
+\end
+
+\function f.is-Heading-At(raw, idx)
+[f.line-At<raw>,<idx>] :filter[f.is-Heading-Line<currentTiddler>]
+\end
+
+\function f.is-Step-Or-Heading-At(raw, idx)
+[f.line-At<raw>,<idx>] :filter[f.is-Step-Or-Heading<currentTiddler>]
+\end
+
+\function f.first-After-Step-Or-Heading(raw, idx, total)
+[f.after-Range<idx>,<total>] :filter[f.is-Step-Or-Heading-At<raw>,<currentTiddler>] +[first[]]
+\end
+
+\function f.is-Step-Section-At(raw, idx)
+[f.is-Heading-At<raw>,<idx>] :filter[f.is-Directions-Heading<currentTiddler>count[]match[0]] :then[f.clean-Line-Count<raw>] :map:flat[f.first-After-Step-Or-Heading<raw>,<idx>,<currentTiddler>] :filter[f.is-Step-At<raw>,<currentTiddler>] +[then[yes]]
+\end
+
+\function f.is-Checklist-Item-At(raw, idx)
+[f.is-Step-At<raw>,<idx>] :else[f.is-Step-Section-At<raw>,<idx>]
+\end
+
+\function f.step-Checklist-Indices(raw)
+[f.line-Indices<raw>] :filter[f.is-Checklist-Item-At<raw>,<currentTiddler>]
+\end
+
+\function f.step-Num-At(raw, idx)
+[f.line-Range<idx>] :filter[f.is-Step-At<raw>,<currentTiddler>] +[count[]]
+\end
+
+\function f.raw-Lines(raw)
+=[<raw>splitregexp[\r?\n]]
+\end
+
+\function f.raw-Line-Count(raw)
+=[f.raw-Lines<raw>] +[count[]]
+\end
+
+\function f.raw-Line-At(raw, idx)
+=[f.raw-Lines<raw>] +[nth<idx>]
+\end
+
+\function f.raw-Line-Indices(raw)
+[f.raw-Line-Count<raw>] :map:flat[f.line-Range<currentTiddler>]
+\end
+
+\function f.raw-Is-Step-At(raw, idx)
+[f.raw-Line-At<raw>,<idx>] :filter[f.is-Step-Line<currentTiddler>]
+\end
+
+\function f.raw-Is-Step-Or-Heading-At(raw, idx)
+[f.raw-Line-At<raw>,<idx>] :filter[f.is-Step-Or-Heading<currentTiddler>]
+\end
+
+\function f.raw-First-After-Step-Or-Heading(raw, idx, total)
+[f.after-Range<idx>,<total>] :filter[f.raw-Is-Step-Or-Heading-At<raw>,<currentTiddler>] +[first[]]
+\end
+
+\function f.raw-Is-Step-Section-At(raw, idx)
+[f.raw-Line-At<raw>,<idx>] :filter[f.is-Heading-Line<currentTiddler>] :then[f.raw-Line-Count<raw>] :map:flat[f.raw-First-After-Step-Or-Heading<raw>,<idx>,<currentTiddler>] :filter[f.raw-Is-Step-At<raw>,<currentTiddler>] +[then[yes]]
+\end
+
+\function f.raw-Is-Note-Line-At(raw, idx)
+[f.raw-Line-At<raw>,<idx>] :filter[f.is-Step-Line<currentTiddler>count[]match[0]] :filter[f.is-Directions-Heading<currentTiddler>count[]match[0]] :filter[f.raw-Is-Step-Section-At<raw>,<idx>count[]match[0]] +[then[yes]]
+\end
+
+\function f.non-Step-Note-Lines(raw)
+[f.raw-Line-Indices<raw>] :filter[f.raw-Is-Note-Line-At<raw>,<currentTiddler>] :map[f.raw-Line-At<raw>,<currentTiddler>]
+\end
+
+\function f.non-Step-Meaningful(raw)
+=[f.non-Step-Note-Lines<raw>] +[trim[]!is[blank]]
+\end
+
+\function f.non-Step-Notes(raw)
+=[f.non-Step-Note-Lines<raw>] +[join<f.lf>trim[]] :filter[f.non-Step-Meaningful<raw>count[]compare:number:gt[0]]
+\end
+
+\function f.ing-Count(raw)
+=[f.clean-Lines<raw>] :filter[f.is-Section-Line<currentTiddler>count[]match[0]] +[count[]]
+\end
+
+\function f.is-Ing-Row-At(raw, idx)
+[f.line-At<raw>,<idx>] :filter[f.is-Section-Line<currentTiddler>count[]match[0]]
+\end
+
+\function f.ing-Valid-Indices(raw)
+[f.line-Indices<raw>] :filter[f.is-Ing-Row-At<raw>,<currentTiddler>]
+\end
+
+\function f.done-Ing-Count(raw, misePrefix)
+[f.ing-Valid-Indices<raw>] :filter[<misePrefix>addsuffix<currentTiddler>get[status]match[done]] +[count[]]
+\end
+
+\function f.done-Step-Count(totalSteps, stepsPrefix)
+[f.line-Range<totalSteps>] :filter[<stepsPrefix>addsuffix<currentTiddler>get[status]match[done]] +[count[]]
 \end
 
 \function f.filter-By-Type(selType)
@@ -40,6 +255,18 @@ type: text/vnd.tiddlywiki
 [charcode[124]]
 \end
 
+\function f.pipe-Sentinel()
+[charcode[31]]
+\end
+
+\function f.lb()
+[charcode[91]]
+\end
+
+\function f.rb()
+[charcode[93]]
+\end
+
 \function f.open-Link()
 [charcode[91],[91]]
 \end
@@ -48,32 +275,92 @@ type: text/vnd.tiddlywiki
 [charcode[93],[93]]
 \end
 
+\function f.re-Pretty-Link()
+[[\L\L(L^\R|R*)\|(L^\RR*)\R\R]] :map[search-replace:g[L],<f.lb>search-replace:g[R],<f.rb>]
+\end
+
+\function f.rep-Pretty-Link()
+=[<f.open-Link>] =[[$1]] =[<f.pipe-Sentinel>] =[[$2]] =[<f.close-Link>] +[join[]]
+\end
+
+\function f.protect-Pipes(line)
+[<line>search-replace:g:regexp<f.re-Pretty-Link>,<f.rep-Pretty-Link>search-replace:g:regexp<f.re-Pretty-Link>,<f.rep-Pretty-Link>search-replace:g:regexp<f.re-Pretty-Link>,<f.rep-Pretty-Link>]
+\end
+
+\function f.restore-Pipes(val)
+[<val>search-replace:g<f.pipe-Sentinel>,<f.pipe>]
+\end
+
+\function f.strip-Pipes(val)
+[<val>search-replace:g<f.pipe>,[]search-replace:g:regexp[\s{2,}],[ ]trim[]]
+\end
+
 \function f.unwrap-Link(val)
 [<val>trim[]removeprefix<f.open-Link>removesuffix<f.close-Link>] :else[<val>trim[]]
 \end
 
+\function f.link-Label(val)
+[<val>trim[]prefix<f.open-Link>suffix<f.close-Link>] :map:flat[f.unwrap-Link<currentTiddler>search:title[|]split<f.pipe>first[]trim[]] +[!is[blank]] :else[f.unwrap-Link<val>]
+\end
+
+\function f.link-Target(val)
+[<val>trim[]prefix<f.open-Link>suffix<f.close-Link>] :map:flat[f.unwrap-Link<currentTiddler>search:title[|]split<f.pipe>last[]trim[]] +[!is[blank]] :else[f.unwrap-Link<val>]
+\end
+
+\function f.sanitize-Link-With-Left(left, right)
+[<left>!is[blank]] :then[<right>!is[blank]addprefix<f.pipe>addprefix<left>else<left>] :else[<right>]
+\end
+
+\function f.sanitize-Link-Right(inner, left)
+[<inner>split<f.pipe>rest[]trim[]!is[blank]join[ ]] :else[[x]removesuffix[x]] :map:flat[f.sanitize-Link-With-Left<left>,<currentTiddler>]
+\end
+
+\function f.sanitize-Link-Pipe(inner)
+[<inner>split<f.pipe>first[]trim[]] :else[[x]removesuffix[x]] :map:flat[f.sanitize-Link-Right<inner>,<currentTiddler>]
+\end
+
+\function f.sanitize-Link-Inner(inner)
+[<inner>search:title[|]] :then[f.sanitize-Link-Pipe<inner>] :else[<inner>trim[]]
+\end
+
 \function f.wrap-Link(val)
-[<val>trim[]removeprefix<f.open-Link>removesuffix<f.close-Link>] :else[<val>trim[]] :and[!is[blank]addprefix<f.open-Link>addsuffix<f.close-Link>] :else[[x]removesuffix[x]]
+[f.unwrap-Link<val>] :map:flat[f.sanitize-Link-Inner<currentTiddler>] :and[!is[blank]addprefix<f.open-Link>addsuffix<f.close-Link>] :else[[x]removesuffix[x]]
 \end
 
 \function f.build-Ing-Line(qty, unit, itemVal, note)
-=[<qty>trim[]] =[<f.pipe>] =[<unit>trim[]] =[<f.pipe>] =[f.wrap-Link<itemVal>] =[<f.pipe>] =[<note>trim[]] +[join[ ]]
+=[f.strip-Pipes<qty>] =[<f.pipe>] =[f.strip-Pipes<unit>] =[<f.pipe>] =[f.wrap-Link<itemVal>] =[<f.pipe>] =[f.strip-Pipes<note>] +[join[ ]]
+\end
+
+\function f.clean-Lines(raw)
+=[<raw>splitregexp[\r?\n]trim[]!is[blank]]
+\end
+
+\function f.is-Section-Line(line)
+[<line>trim[]prefix[#]!search:title[|]]
+\end
+
+\function f.is-Structured-Ing(line)
+[f.protect-Pipes<line>split<f.pipe>count[]compare:number:gteq[3]]
 \end
 
 \function f.line-At(text, idx)
-[<text>splitregexp[\n]!is[blank]nth<idx>]
+=[f.clean-Lines<text>] +[nth<idx>]
 \end
 
 \function f.line-Part(text, idx, partNum)
-[f.line-At<text>,<idx>search:title[|]split<f.pipe>nth<partNum>trim[]]
+[f.line-At<text>,<idx>] :filter[f.is-Structured-Ing<currentTiddler>] :map:flat[f.protect-Pipes<currentTiddler>split<f.pipe>nth<partNum>trim[]] :map:flat[f.restore-Pipes<currentTiddler>]
+\end
+
+\function f.line-Item-Fallback(text, idx)
+[f.line-At<text>,<idx>] :filter[f.is-Section-Line<currentTiddler>count[]match[0]]
 \end
 
 \function f.line-Item-Clean(text, idx)
-[f.line-At<text>,<idx>search:title[|]split<f.pipe>nth[3]] :else[f.line-At<text>,<idx>!prefix[#]] :map[f.unwrap-Link<currentTiddler>]
+[f.line-Part<text>,<idx>,[3]] :else[f.line-Item-Fallback<text>,<idx>] :map:flat[f.unwrap-Link<currentTiddler>]
 \end
 
 \function f.line-Section-Clean(text, idx)
-[f.line-At<text>,<idx>removeprefix[#]trim[]]
+[f.line-At<text>,<idx>search-replace::regexp[^#+\s*],[]trim[]]
 \end
 
 \function f.line-Range(count)
@@ -81,7 +368,7 @@ type: text/vnd.tiddlywiki
 \end
 
 \function f.line-Indices(text)
-[<text>splitregexp[\n]!is[blank]count[]] :map:flat[f.line-Range<currentTiddler>]
+=[f.clean-Lines<text>] +[count[]] :map:flat[f.line-Range<currentTiddler>]
 \end
 
 \function f.replace-Line-Item(text, idx, targetIdx, newLine)
@@ -105,18 +392,51 @@ type: text/vnd.tiddlywiki
 \end
 
 \function f.extract-Line-Item(line)
-[<line>search:title[|]split<f.pipe>nth[3]] :else[<line>]
+[<line>] :filter[f.is-Structured-Ing<currentTiddler>] :map:flat[f.protect-Pipes<currentTiddler>split<f.pipe>nth[3]trim[]] :map:flat[f.restore-Pipes<currentTiddler>] :else[<line>trim[]]
 \end
 
 \function f.recipe-Ingredient-Names(ingText)
-[<ingText>splitregexp[\n]!is[blank]!prefix[#]] :map[f.extract-Line-Item<currentTiddler>] :map[f.unwrap-Link<currentTiddler>] :and[!is[blank]unique[]]
+[f.clean-Lines<ingText>] :filter[f.is-Section-Line<currentTiddler>count[]match[0]] :map:flat[f.extract-Line-Item<currentTiddler>] :map:flat[f.link-Target<currentTiddler>] :and[!is[blank]unique[]]
+\end
+
+\function f.pin-Clean(entry)
+[<entry>search-replace:g:regexp[(?:\r?\n)+],[ ]trim[]search-replace::regexp[^\*\s*],[]trim[]]
+\end
+
+\function f.pin-Append-Inner(existing, cleanEntry)
+[<existing>trim[]!is[blank]addsuffix<f.lf>addsuffix[* ]addsuffix<cleanEntry>] :else[[* ]addsuffix<cleanEntry>]
+\end
+
+\function f.pin-Append(existing, entry)
+[f.pin-Clean<entry>!is[blank]] :map:flat[f.pin-Append-Inner<existing>,<currentTiddler>] +[!is[blank]] :else[<existing>trim[]]
+\end
+
+\function f.is-Pinned-Check(existing, cleanEntry)
+[f.clean-Lines<existing>search-replace::regexp[^\*\s*],[]trim[]match<cleanEntry>then[yes]first[]]
+\end
+
+\function f.is-Pinned(existing, entry)
+[f.pin-Clean<entry>!is[blank]] :map:flat[f.is-Pinned-Check<existing>,<currentTiddler>] +[!is[blank]]
+\end
+
+\function f.valid-Http-Url(url)
+[<url>trim[]regexp[(?i)^https?://\S+$]]
+\end
+
+\function f.subrecipe-Parents-Ing(target)
+[tag[Recipe]] :filter[f.recipe-Ingredient-Names{!!ingredients}match<target>]
+\end
+
+\function f.subrecipe-Parents(target)
+[<target>backlinks[]tag[Recipe]] [f.subrecipe-Parents-Ing<target>] +[!has[draft.of]!match<target>unique[]sort[title]]
 \end
 
 \procedure ing-Bump-Rev()
 <$let
-  revState={{{ [[$:/temp/recipe/editor/rev/]addsuffix<currentTiddler>] }}}
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  revState=`$:/temp/recipe/editor/rev/$(draftKey)$`
   nextRev={{{ [<revState>get[text]!is[blank]else[0]add[1]] }}}
-  rowPrefix={{{ [[$:/temp/recipe/editor/row/]addsuffix<currentTiddler>addsuffix[/]] }}}
+  rowPrefix=`$:/temp/recipe/editor/row/$(draftKey)$/`
 >
   <$action-deletetiddler $filter="[all[tiddlers]prefix<rowPrefix>]"/>
   <$action-setfield $tiddler=<<revState>> text=<<nextRev>>/>
@@ -137,7 +457,7 @@ type: text/vnd.tiddlywiki
     newLine={{{ [f.build-Ing-Line<actionValue>,<pUnit>,<pItem>,<pNote>] }}}
     updatedIngs={{{ [f.replace-Line{!!ingredients},<rowIdx>,<newLine>] }}}
   >
-    <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+    <$action-setfield $field="ingredients" $value=<<updatedIngs>> $timestamp="no"/>
   </$let>
 </$let>
 \end
@@ -156,7 +476,7 @@ type: text/vnd.tiddlywiki
     newLine={{{ [f.build-Ing-Line<pQty>,<actionValue>,<pItem>,<pNote>] }}}
     updatedIngs={{{ [f.replace-Line{!!ingredients},<rowIdx>,<newLine>] }}}
   >
-    <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+    <$action-setfield $field="ingredients" $value=<<updatedIngs>> $timestamp="no"/>
   </$let>
 </$let>
 \end
@@ -175,7 +495,7 @@ type: text/vnd.tiddlywiki
     newLine={{{ [f.build-Ing-Line<pQty>,<pUnit>,<actionValue>,<pNote>] }}}
     updatedIngs={{{ [f.replace-Line{!!ingredients},<rowIdx>,<newLine>] }}}
   >
-    <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+    <$action-setfield $field="ingredients" $value=<<updatedIngs>> $timestamp="no"/>
   </$let>
 </$let>
 \end
@@ -194,7 +514,7 @@ type: text/vnd.tiddlywiki
     newLine={{{ [f.build-Ing-Line<pQty>,<pUnit>,<pItem>,<actionValue>] }}}
     updatedIngs={{{ [f.replace-Line{!!ingredients},<rowIdx>,<newLine>] }}}
   >
-    <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+    <$action-setfield $field="ingredients" $value=<<updatedIngs>> $timestamp="no"/>
   </$let>
 </$let>
 \end
@@ -207,10 +527,11 @@ type: text/vnd.tiddlywiki
     <$action-setfield $tiddler=<<rowTemp>> init-sec=<<pSec>>/>
   <%endif%>
   <$let
-    newLine={{{ [[# ]addsuffix<actionValue>] }}}
+    safeSec={{{ [<actionValue>search-replace:g<f.pipe>,[]] }}}
+    newLine={{{ [[# ]addsuffix<safeSec>] }}}
     updatedIngs={{{ [f.replace-Line{!!ingredients},<rowIdx>,<newLine>] }}}
   >
-    <$action-setfield $field="ingredients" $value=<<updatedIngs>>/>
+    <$action-setfield $field="ingredients" $value=<<updatedIngs>> $timestamp="no"/>
   </$let>
 </$let>
 \end
@@ -268,7 +589,8 @@ type: text/vnd.tiddlywiki
 
 \procedure ing-Quick-Add-Submit()
 <$let
-  quickTemp={{{ [[$:/temp/recipe/editor/quick-ing/]addsuffix<currentTiddler>] }}}
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  quickTemp=`$:/temp/recipe/editor/quick-ing/$(draftKey)$`
   qQty={{{ [<quickTemp>get[qty]trim[]] }}}
   qUnit={{{ [<quickTemp>get[unit]trim[]] }}}
   qItem={{{ [<quickTemp>get[item]trim[]!is[blank]else[New Ingredient]] }}}
@@ -285,46 +607,91 @@ type: text/vnd.tiddlywiki
 
 \procedure equip-Add-Custom()
 <$let
-  equipTemp={{{ [[$:/temp/recipe/editor/equip/]addsuffix<currentTiddler>] }}}
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  equipTemp=`$:/temp/recipe/editor/equip/$(draftKey)$`
   rawEquip={{{ [<equipTemp>get[text]trim[]] }}}
   cleanEquip={{{ [f.unwrap-Link<rawEquip>] }}}
 >
   <%if [<cleanEquip>!is[blank]] %>
-    <$action-listops $field="equipment" $subfilter="+[<cleanEquip>]"/>
+    <$action-listops $field="equipment" $subfilter="[<cleanEquip>]"/>
     <$action-deletetiddler $tiddler=<<equipTemp>>/>
   <%endif%>
 </$let>
 \end
 
-\procedure ing(qty:"", unit:"", item:"", note:"")
+\procedure ing(qty:"", unit:"", item:"", note:"", recipe:"", key:"")
 <$let
-  recipeTarget={{{ [<storyTiddler>!is[blank]else<currentTiddler>] }}}
-  scaleState={{{ [[$:/temp/recipe/scale/]addsuffix<recipeTarget>] }}}
-  factor={{{ [<scaleState>get[text]!is[blank]else[1]] }}}
-  miseState={{{ [[$:/temp/recipe/mise/]addsuffix<recipeTarget>addsuffix[/]addsuffix<item>addsuffix<qty>] }}}
-  scaledQty={{{ [<qty>!is[blank]then[1]f.scale-Qty<qty>,<factor>] }}}
+  recipeTarget={{{ [<recipe>!is[blank]else<currentTiddler>] }}}
+  recipeKey={{{ [f.recipe-Key<recipeTarget>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  factor={{{ [<scaleState>get[text]] :map:flat[f.clean-Scale-Factor<currentTiddler>] +[!is[blank]] :else[[1]] }}}
+  rawKey={{{ [<key>!is[blank]] :else[<item>addsuffix<qty>] }}}
+  itemKey={{{ [f.recipe-Key<rawKey>] }}}
+  miseState=`$:/temp/recipe/mise/$(recipeKey)$/$(itemKey)$`
+  scaledQty={{{ [<qty>!is[blank]] :then[f.scale-Qty<qty>,<factor>] }}}
+  displayQty={{{ [<scaledQty>!is[blank]] :then[f.format-Kitchen-Qty<scaledQty>,<unit>] }}}
+  isDone={{{ [<miseState>get[status]match[done]then[yes]else[no]] }}}
+  itemLabel={{{ [f.link-Label<item>] }}}
+  cleanItem={{{ [f.link-Target<item>] }}}
 >
-<$checkbox class="tw-recipe-ing-row" tiddler=<<miseState>> field="status" checked="done" unchecked="" default="">
-  <span class={{{ [<miseState>get[status]match[done]then[tw-recipe-ing-done]else[tw-recipe-ing-active]] }}}>
-    <%if [<scaledQty>!is[blank]] %>
-      <strong class="tw-recipe-ing-qty suite-tabular-nums"><<scaledQty>></strong>
+<div class={{{ [[tw-recipe-ing-row]] [<isDone>match[yes]then[tw-recipe-ing-done]] +[join[ ]] }}}>
+  <$checkbox class="tw-recipe-ing-label" tiddler=<<miseState>> field="status" checked="done" unchecked="" default="">
+    <span class={{{ [<isDone>match[yes]then[tw-recipe-ing-done]else[tw-recipe-ing-active]] }}}>
+      <%if [<displayQty>!is[blank]] %>
+        <strong class="tw-recipe-ing-qty suite-tabular-nums"><$text text=<<displayQty>>/></strong>
+      <%endif%>
+      <%if [<unit>!is[blank]] %>
+        <span class="tw-recipe-ing-unit"> <$text text=<<unit>>/></span>
+      <%endif%>
+      <span class="tw-recipe-ing-item"> <$text text=<<itemLabel>>/></span>
+      <%if [<note>!is[blank]] %>
+        <em class="tw-recipe-ing-note"> (<$text text=<<note>>/>)</em>
+      <%endif%>
+    </span>
+  </$checkbox>
+  <%if [<cleanItem>!is[blank]is[tiddler]] %>
+    <$link to=<<cleanItem>> class="tw-recipe-ing-sublink" tooltip=<<cleanItem>> aria-label=`Open $(cleanItem)$`>↗</$link>
+  <%endif%>
+</div>
+</$let>
+\end
+
+\procedure recipe-Ingredient-Checklist(hideDone:"no")
+<$let
+  recipeKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  misePrefix=`$:/temp/recipe/mise/$(recipeKey)$/`
+  totalIngs={{{ [f.ing-Count{!!ingredients}] }}}
+  doneIngs={{{ [f.done-Ing-Count{!!ingredients},<misePrefix>] }}}
+>
+<div class={{{ [[tw-recipe-ingredients-list tw-recipe-ing-list]] [<hideDone>match[yes]then[tw-recipe-hide-done]] +[join[ ]] }}}>
+  <$list filter="=[f.clean-Lines{!!ingredients}]" variable="line" counter="rowIdx">
+    <%if [f.is-Section-Line<line>] %>
+      <h4 class="tw-recipe-ing-subheading"><$text text={{{ [f.line-Section-Clean{!!ingredients},<rowIdx>] }}}/></h4>
+    <%elseif [f.is-Structured-Ing<line>] %>
+      <$let
+        pQty={{{ [f.line-Part{!!ingredients},<rowIdx>,[1]] }}}
+        pUnit={{{ [f.line-Part{!!ingredients},<rowIdx>,[2]] }}}
+        pItem={{{ [f.line-Part{!!ingredients},<rowIdx>,[3]] }}}
+        pNote={{{ [f.line-Part{!!ingredients},<rowIdx>,[4]] }}}
+      >
+        <<ing qty=<<pQty>> unit=<<pUnit>> item=<<pItem>> note=<<pNote>> recipe=<<currentTiddler>> key=<<rowIdx>>>>
+      </$let>
+    <%else%>
+      <<ing item=<<line>> recipe=<<currentTiddler>> key=<<rowIdx>>>>
     <%endif%>
-    <%if [<unit>!is[blank]] %>
-      <span class="tw-recipe-ing-unit"> <<unit>></span>
-    <%endif%>
-    <span class="tw-recipe-ing-item"> <<item>></span>
-    <%if [<note>!is[blank]] %>
-      <em class="tw-recipe-ing-note"> (<<note>>)</em>
-    <%endif%>
-  </span>
-</$checkbox>
+  </$list>
+  <%if [<hideDone>match[yes]] :filter[<totalIngs>compare:number:gt[0]] :filter[<doneIngs>compare:number:gteq<totalIngs>] %>
+    <div class="tw-recipe-ing-all-done">All ingredients prepped!</div>
+  <%endif%>
+</div>
 </$let>
 \end
 
 \procedure recipe-Scale-Button(mult, label)
 <$let
-  scaleState={{{ [[$:/temp/recipe/scale/]addsuffix<currentTiddler>] }}}
-  currentMult={{{ [<scaleState>get[text]!is[blank]else[1]] }}}
+  recipeKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  currentMult={{{ [<scaleState>get[text]] :map:flat[f.clean-Scale-Factor<currentTiddler>] +[!is[blank]] :else[[1]] }}}
   resolvedLabel={{{ [<label>!is[blank]] :else[<mult>addsuffix[×]] }}}
 >
   <$button
@@ -332,17 +699,33 @@ type: text/vnd.tiddlywiki
     aria-pressed={{{ [<currentMult>match<mult>then[true]else[false]] }}}
   >
     <$action-setfield $tiddler=<<scaleState>> text=<<mult>>/>
-    <span class="suite-tabular-nums"><<resolvedLabel>></span>
+    <span class="suite-tabular-nums"><$text text=<<resolvedLabel>>/></span>
   </$button>
+</$let>
+\end
+
+\procedure recipe-Apply-Custom-Scale()
+<$let
+  recipeKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  customScaleState=`$:/temp/recipe/scale-input/$(recipeKey)$`
+  rawCustom={{{ [<customScaleState>get[text]trim[]search-replace:i:regexp[(?:x|×)\s*$],[]trim[]] }}}
+  cleanCustom={{{ [f.scale-Qty<rawCustom>,[1]] :filter[f.pos-Num<currentTiddler>] }}}
+>
+  <%if [<cleanCustom>!is[blank]] %>
+    <$action-setfield $tiddler=<<scaleState>> text=<<cleanCustom>>/>
+    <$action-deletetiddler $tiddler=<<customScaleState>>/>
+  <%endif%>
 </$let>
 \end
 
 \procedure action-Create-Cook-Log()
 <$let
   today=<<now "YYYY-0MM-0DD">>
-  logTitle={{{ [[CookLog: ]addsuffix<currentTiddler>addsuffix[ (]addsuffix<today>addsuffix[)]] }}}
-  scaleState={{{ [[$:/temp/recipe/scale/]addsuffix<currentTiddler>] }}}
-  activeScale={{{ [<scaleState>get[text]!is[blank]else[1]] }}}
+  logTitle=`CookLog: $(currentTiddler)$ ($(today)$)`
+  recipeKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  activeScale={{{ [<scaleState>get[text]] :map:flat[f.clean-Scale-Factor<currentTiddler>] +[!is[blank]multiply[100]round[]divide[100]] :else[[1]] }}}
 >
   <$action-sendmessage
     $message="tm-new-tiddler"
@@ -350,7 +733,7 @@ type: text/vnd.tiddlywiki
     tags="CookLog"
     recipe=<<currentTiddler>>
     cook-date=<<today>>
-    scale-used={{{ [<activeScale>addsuffix[x]] }}}
+    scale-used=`$(activeScale)$x`
     session-rating="5"
     modifications=""
     verdict=""
@@ -362,8 +745,9 @@ type: text/vnd.tiddlywiki
 </$let>
 \end
 
-\procedure action-Create-Recipe()
+\procedure action-Create-Recipe(customTitle:"")
 <$let
+  resolvedTitle={{{ [<customTitle>trim[]!is[blank]else[New Recipe]] }}}
   defDishType={{{ [[$:/config/cookbook/default-dish-type]get[text]!is[blank]else[Main]] }}}
   defStatus={{{ [[$:/config/cookbook/default-status]get[text]!is[blank]else[To Try]] }}}
   defServings={{{ [[$:/config/cookbook/default-servings]get[text]!is[blank]else[4]] }}}
@@ -375,7 +759,7 @@ type: text/vnd.tiddlywiki
 >
   <$action-sendmessage
     $message="tm-new-tiddler"
-    title="New Recipe"
+    title=<<resolvedTitle>>
     tags="Recipe"
     dish-type=<<defDishType>>
     cuisine=""
@@ -397,7 +781,7 @@ type: text/vnd.tiddlywiki
     text="!!! Preparation & Cooking Steps
 
 # Heat the [[Olive Oil]] in a [[Large Skillet]] over medium heat.
-# Add the [[Yellow Onion]] and sweat for 5–6 minutes until translucent.
+# Add the [[Yellow Onion]] and sweat for 5-6 minutes until translucent.
 
 !!! Plating & Serving Suggestions
 

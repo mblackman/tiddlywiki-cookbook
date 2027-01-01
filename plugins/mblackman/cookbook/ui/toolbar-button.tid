@@ -6,11 +6,11 @@ type: text/vnd.tiddlywiki
 
 \whitespace trim
 <$button class=<<tv-config-toolbar-class>> tooltip="Open the Cookbook Dashboard" aria-label="Cookbook Dashboard">
-  <$list filter="[<tv-config-toolbar-icons>match[yes]]">
+  <%if [<tv-config-toolbar-icons>match[yes]] %>
     {{$:/plugins/mblackman/cookbook/images/cookbook-icon}}
-  </$list>
-  <$list filter="[<tv-config-toolbar-text>match[yes]]">
-    <span class="tc-btn-text"><$text text="Cookbook"/></span>
-  </$list>
+  <%endif%>
+  <%if [<tv-config-toolbar-text>match[yes]] %>
+    <span class="tc-btn-text">Cookbook</span>
+  <%endif%>
   <$action-navigate $to="$:/plugins/mblackman/cookbook/dashboard"/>
 </$button>

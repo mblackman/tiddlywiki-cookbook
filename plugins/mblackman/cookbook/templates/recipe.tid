@@ -4,19 +4,40 @@ type: text/vnd.tiddlywiki
 \import [[$:/plugins/mblackman/cookbook/procedures]]
 
 <$let
-  scaleState={{{ [[$:/temp/recipe/scale/]addsuffix<currentTiddler>] }}}
-  factor={{{ [<scaleState>get[text]!is[blank]else[1]] }}}
+  recipeKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  customScaleState=`$:/temp/recipe/scale-input/$(recipeKey)$`
+  rawFactor={{{ [<scaleState>get[text]] }}}
+  factor={{{ [f.clean-Scale-Factor<rawFactor>] }}}
+  displayFactor={{{ [<factor>multiply[100]round[]divide[100]] }}}
+  isScaled={{{ [<factor>compare:number:ne[1]then[yes]else[no]] }}}
+  validBaseServings={{{ [f.pos-Num{!!base-servings}] }}}
+  currentYield={{{ [<validBaseServings>!is[blank]] :then[f.scale-Qty<validBaseServings>,<factor>] }}}
   defaultCookMode={{{ [[$:/config/cookbook/default-cookmode]get[text]!is[blank]else[no]] }}}
-  cookModeState={{{ [[$:/temp/recipe/cookmode/]addsuffix<currentTiddler>] }}}
+  cookModeState=`$:/temp/recipe/cookmode/$(recipeKey)$`
   isCookMode={{{ [<cookModeState>get[text]!is[blank]else<defaultCookMode>] }}}
-  scalePresets={{{ [[$:/config/cookbook/scale-presets]get[text]!is[blank]else[0.5 1 1.5 2 3]enlist-input[]] }}}
-  cookLogs={{{ [tag[CookLog]field:recipe<currentTiddler>!sort[cook-date]] }}}
+  validPresets={{{ [[$:/config/cookbook/scale-presets]get[text]enlist-input[]trim[]regexp[^(?:\d+(?:\.\d+)?|\.\d+)$]compare:number:gt[0]] }}}
+  scalePresets={{{ [(validPresets)] :else[[0.5 1 1.5 2 3]enlist-input[]] }}}
+  cookLogs={{{ [tag[CookLog]!has[draft.of]field:recipe<currentTiddler>!sort[cook-date]] }}}
   cookCount={{{ [(cookLogs)count[]] }}}
-  lastCooked={{{ [(cookLogs)first[]get[cook-date]] }}}
+  lastCooked={{{ [(cookLogs)first[]get[cook-date]trim[]] }}}
   equipList={{{ [enlist{!!equipment}] }}}
-  usedInRecipes={{{ [all[current]backlinks[]tag[Recipe]sort[title]] }}}
-  recipeTarget={{{ [<storyTiddler>!is[blank]else<currentTiddler>] }}}
-  misePrefix={{{ [[$:/temp/recipe/mise/]addsuffix<recipeTarget>addsuffix[/]] }}}
+  usedInRecipes={{{ [f.subrecipe-Parents<currentTiddler>] }}}
+  misePrefix=`$:/temp/recipe/mise/$(recipeKey)$/`
+  stepsPrefix=`$:/temp/recipe/steps/$(recipeKey)$/`
+  stepModeState=`$:/temp/recipe/stepmode/$(recipeKey)$`
+  hideDoneState=`$:/temp/recipe/hide-done/$(recipeKey)$`
+  quickLogOpenState=`$:/temp/recipe/quicklog-open/$(recipeKey)$`
+  isQuickLogOpen={{{ [<quickLogOpenState>get[text]match[yes]then[yes]else[no]] }}}
+  isHideDone={{{ [<hideDoneState>get[text]match[yes]then[yes]else[no]] }}}
+  totalIngs={{{ [f.ing-Count{!!ingredients}] }}}
+  doneIngs={{{ [f.done-Ing-Count{!!ingredients},<misePrefix>] }}}
+  totalSteps={{{ [f.step-Count{!!text}] }}}
+  doneSteps={{{ [f.done-Step-Count<totalSteps>,<stepsPrefix>] }}}
+  defaultStepMode={{{ [<isCookMode>match[yes]then[yes]else[no]] }}}
+  isStepMode={{{ [<stepModeState>get[text]!is[blank]else<defaultStepMode>] }}}
+  firstUncheckedStep={{{ [f.first-Unchecked-Step<stepsPrefix>,<totalSteps>] }}}
+  nonStepNotes={{{ [f.non-Step-Notes{!!text}] }}}
 >
 <div
   class={{{ [[tw-recipe-container suite-container]] [<isCookMode>match[yes]then[tw-recipe-cookmode-on suite-density-touch]] +[join[ ]] }}}
@@ -26,67 +47,88 @@ type: text/vnd.tiddlywiki
   <div class="tw-recipe-header-card suite-card">
     <div class="tw-recipe-badges suite-tag-list">
       <%if [{!!dish-type}!is[blank]] %>
-        <span class="suite-badge suite-badge--accent tw-recipe-pill tw-recipe-pill-primary">{{!!dish-type}}</span>
+        <span class="suite-badge suite-badge--accent tw-recipe-pill tw-recipe-pill-primary"><$text text={{!!dish-type}}/></span>
       <%endif%>
       <%if [{!!cuisine}!is[blank]] %>
-        <span class="suite-badge tw-recipe-pill">{{!!cuisine}}</span>
+        <span class="suite-badge tw-recipe-pill"><$text text={{!!cuisine}}/></span>
       <%endif%>
       <%if [{!!status}!is[blank]] %>
-        <span class={{{ [[suite-badge tw-recipe-pill tw-recipe-pill-status]] [{!!status}match[Staple]then[suite-badge--success]] [{!!status}match[Tested]then[suite-badge--info]] +[join[ ]] }}}>{{!!status}}</span>
+        <span class={{{ [[suite-badge tw-recipe-pill tw-recipe-pill-status]] [{!!status}match[Staple]then[suite-badge--success]] [{!!status}match[Tested]then[suite-badge--info]] +[join[ ]] }}}><$text text={{!!status}}/></span>
       <%endif%>
       <%if [{!!rating}!is[blank]] %>
-        <span class="suite-badge suite-badge--warning tw-recipe-pill tw-recipe-pill-rating suite-tabular-nums">★ {{!!rating}}/5</span>
+        <span class="suite-badge suite-badge--warning tw-recipe-pill tw-recipe-pill-rating suite-tabular-nums">★ <$text text={{!!rating}}/>/5</span>
       <%endif%>
       <%if [<cookCount>compare:number:gt[0]] %>
-        <span class="suite-badge suite-badge--success tw-recipe-pill tw-recipe-pill-log suite-tabular-nums">Cooked <<cookCount>>× (Last: <<lastCooked>>)</span>
+        <span class="suite-badge suite-badge--success tw-recipe-pill tw-recipe-pill-log suite-tabular-nums">Cooked <$text text=<<cookCount>>/>×<%if [<lastCooked>!is[blank]] %> (Last: <$text text=<<lastCooked>>/>)<%endif%></span>
       <%else%>
         <span class="suite-badge tw-recipe-pill">Uncooked</span>
       <%endif%>
+      <%if [<totalIngs>compare:number:gt[0]] [<totalSteps>compare:number:gt[0]] +[count[]compare:number:gt[0]] %>
+        <span class="suite-badge tw-recipe-progress-pill suite-tabular-nums">
+          <%if [<totalIngs>compare:number:gt[0]] %>Prepped <$text text=<<doneIngs>>/>/<$text text=<<totalIngs>>/><%endif%><%if [<totalIngs>compare:number:gt[0]] :filter[<totalSteps>compare:number:gt[0]] %> · <%endif%><%if [<totalSteps>compare:number:gt[0]] %>Steps <$text text=<<doneSteps>>/>/<$text text=<<totalSteps>>/><%endif%>
+        </span>
+      <%endif%>
     </div>
 
-    <div class="tw-recipe-metrics-grid">
-      <%if [{!!prep-time}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Prep</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">{{!!prep-time}}</span>
-        </div>
-      <%endif%>
-      <%if [{!!cook-time}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Cook</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">{{!!cook-time}}</span>
-        </div>
-      <%endif%>
-      <%if [{!!oven-temp}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Temp</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">{{!!oven-temp}}</span>
-        </div>
-      <%endif%>
-      <%if [{!!base-servings}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label suite-tabular-nums">Yield (<<factor>>×)</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">
-            <$text text={{{ [{!!base-servings}multiply<factor>multiply[10]round[]divide[10]] }}}/> {{!!yield-unit}}
-          </span>
-        </div>
-      <%endif%>
-      <%if [{!!source-url}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Source</span>
-          <span class="tw-recipe-metric-val">
-            <a href={{!!source-url}} target="_blank" rel="noopener noreferrer" class="tw-recipe-source-link">
-              <%if [{!!source-name}!is[blank]] %><$text text={{!!source-name}}/><%else%>Link ↗<%endif%>
-            </a>
-          </span>
-        </div>
-      <%elseif [{!!source-name}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Source</span>
-          <span class="tw-recipe-metric-val">{{!!source-name}}</span>
-        </div>
-      <%endif%>
-    </div>
+    <%if [{!!prep-time}!is[blank]] [{!!cook-time}!is[blank]] [{!!oven-temp}!is[blank]] [{!!base-servings}!is[blank]] [{!!source-url}!is[blank]] [{!!source-name}!is[blank]] +[count[]compare:number:gt[0]] %>
+      <div class="tw-recipe-metrics-grid">
+        <%if [{!!prep-time}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Prep</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums"><$text text={{!!prep-time}}/></span>
+          </div>
+        <%endif%>
+        <%if [{!!cook-time}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Cook</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums"><$text text={{!!cook-time}}/></span>
+          </div>
+        <%endif%>
+        <%if [{!!oven-temp}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Temp</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums"><$text text={{!!oven-temp}}/></span>
+          </div>
+        <%endif%>
+        <%if [{!!base-servings}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label suite-tabular-nums">Yield (<$text text=<<displayFactor>>/>×)</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums">
+              <$text text={{{ [f.scale-Qty{!!base-servings},<factor>] }}}/><%if [{!!yield-unit}!is[blank]] %> <$text text={{!!yield-unit}}/><%endif%>
+            </span>
+            <%if [<isScaled>match[yes]] %>
+              <span class="tw-recipe-scale-active-badge suite-tabular-nums">
+                Scaled <$text text=<<displayFactor>>/>×
+                <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Reset batch scale to 1x">
+                  <$action-setfield $tiddler=<<scaleState>> text="1"/>
+                  Reset 1×
+                </$button>
+              </span>
+            <%endif%>
+          </div>
+        <%endif%>
+        <%if [f.valid-Http-Url{!!source-url}] %>
+          <div class="tw-recipe-metric tw-recipe-cookmode-secondary">
+            <span class="tw-recipe-metric-label">Source</span>
+            <span class="tw-recipe-metric-val">
+              <a href={{{ [f.valid-Http-Url{!!source-url}] }}} target="_blank" rel="noopener noreferrer" class="tw-recipe-source-link">
+                <%if [{!!source-name}!is[blank]] %><$text text={{!!source-name}}/><%else%>Link ↗<%endif%>
+              </a>
+            </span>
+          </div>
+        <%elseif [{!!source-name}!is[blank]] %>
+          <div class="tw-recipe-metric tw-recipe-cookmode-secondary">
+            <span class="tw-recipe-metric-label">Source</span>
+            <span class="tw-recipe-metric-val"><$text text={{!!source-name}}/></span>
+          </div>
+        <%elseif [{!!source-url}!is[blank]] %>
+          <div class="tw-recipe-metric tw-recipe-cookmode-secondary">
+            <span class="tw-recipe-metric-label">Source</span>
+            <span class="tw-recipe-metric-val"><$text text={{!!source-url}}/></span>
+          </div>
+        <%endif%>
+      </div>
+    <%endif%>
 
     <!-- Scaling Controls & Action Bar -->
     <div class="tw-recipe-toolbar suite-toolbar">
@@ -97,15 +139,70 @@ type: text/vnd.tiddlywiki
             <<recipe-Scale-Button mult=<<mult>> label=<<dispLabel>>>>
           </$let>
         </$list>
+
+        <div class="tw-recipe-yield-stepper">
+          <%if [<validBaseServings>!is[blank]] %>
+            <span class="tw-recipe-toolbar-label">Target:</span>
+            <$button
+              class="suite-btn tw-recipe-btn tw-recipe-btn-small"
+              disabled={{{ [<currentYield>compare:number:lteq[1]then[yes]] }}}
+              aria-label="Decrease target yield"
+              tooltip="Decrease target yield by 1"
+            >
+              <$let
+                prevYield={{{ [<currentYield>ceil[]subtract[1]] }}}
+                newFactor={{{ [f.scale-Factor<validBaseServings>,<prevYield>multiply[10000]round[]divide[10000]] }}}
+              >
+                <%if [<prevYield>compare:number:gteq[1]] %>
+                  <$action-setfield $tiddler=<<scaleState>> text=<<newFactor>>/>
+                <%endif%>
+              </$let>
+              -
+            </$button>
+            <span class="tw-recipe-yield-stepper-val suite-tabular-nums">
+              <$text text=<<currentYield>>/>
+            </span>
+            <$button
+              class="suite-btn tw-recipe-btn tw-recipe-btn-small"
+              aria-label="Increase target yield"
+              tooltip="Increase target yield by 1"
+            >
+              <$let
+                nextYield={{{ [<currentYield>floor[]add[1]] }}}
+                newFactor={{{ [f.scale-Factor<validBaseServings>,<nextYield>multiply[10000]round[]divide[10000]] }}}
+              >
+                <$action-setfield $tiddler=<<scaleState>> text=<<newFactor>>/>
+              </$let>
+              +
+            </$button>
+          <%endif%>
+          <$keyboard key="enter" actions=<<recipe-Apply-Custom-Scale>>>
+            <$edit-text
+              tiddler=<<customScaleState>>
+              field="text"
+              tag="input"
+              type="text"
+              inputmode="decimal"
+              size="4"
+              placeholder=`$(displayFactor)$×`
+              aria-label="Custom scale multiplier"
+              class="suite-input tw-recipe-input tw-recipe-scale-custom-input suite-tabular-nums"
+            />
+          </$keyboard>
+          <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" actions=<<recipe-Apply-Custom-Scale>> tooltip="Apply custom scale multiplier">
+            Set
+          </$button>
+        </div>
       </div>
+
       <div class="tw-recipe-action-group">
-        <$button class="suite-btn tw-recipe-btn" tooltip="Edit this recipe in the guided Recipe Editor">
+        <$button class="suite-btn tw-recipe-btn tw-recipe-cookmode-secondary" tooltip="Edit this recipe in the guided Recipe Editor">
           <$action-sendmessage $message="tm-edit-tiddler" $param=<<currentTiddler>>/>
           ✎ Edit Recipe
         </$button>
-        <$button class="suite-btn tw-recipe-btn">
-          <$action-deletetiddler $filter="[all[tiddlers]prefix<misePrefix>]"/>
-          Reset Checkboxes
+        <$button class="suite-btn tw-recipe-btn" tooltip="Clear all checked ingredients and steps for this recipe">
+          <$action-deletetiddler $filter="[all[tiddlers]prefix<misePrefix>] [all[tiddlers]prefix<stepsPrefix>] [<hideDoneState>]"/>
+          Reset Session
         </$button>
         <$button
           class={{{ [<isCookMode>match[yes]then[suite-btn tw-recipe-btn tw-recipe-btn-active]else[suite-btn tw-recipe-btn]] }}}
@@ -114,8 +211,16 @@ type: text/vnd.tiddlywiki
           <$action-setfield $tiddler=<<cookModeState>> text={{{ [<isCookMode>match[yes]then[no]else[yes]] }}}/>
           <%if [<isCookMode>match[yes]] %>Exit Cook Mode<%else%>Cook Mode (Large Text)<%endif%>
         </$button>
+        <$button
+          class={{{ [<isQuickLogOpen>match[yes]then[suite-btn tw-recipe-btn tw-recipe-btn-active]else[suite-btn tw-recipe-btn]] }}}
+          aria-pressed={{{ [<isQuickLogOpen>match[yes]then[true]else[false]] }}}
+          tooltip="Open inline Quick Cook Log form below header"
+        >
+          <$action-setfield $tiddler=<<quickLogOpenState>> text={{{ [<isQuickLogOpen>match[yes]then[no]else[yes]] }}}/>
+          ⚡ Quick Log
+        </$button>
         <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Create-Cook-Log>>>
-          + Log Cook Session
+          + Full Cook Log
         </$button>
       </div>
     </div>
@@ -125,11 +230,14 @@ type: text/vnd.tiddlywiki
       <div class="tw-recipe-equipment-bar">
         <strong>Equipment:</strong>
         <$list filter="[(equipList)]" variable="eq">
-          <span class="suite-badge tw-recipe-equip-tag"><$link to=<<eq>>><<eq>></$link></span>
+          <span class="suite-badge tw-recipe-equip-tag"><$link to=<<eq>>><$text text=<<eq>>/></$link></span>
         </$list>
       </div>
     <%endif%>
   </div>
+
+  <!-- 1b. INLINE QUICK COOK LOG PANEL (slot owned by testing-loop) -->
+  <$transclude $tiddler="$:/plugins/mblackman/cookbook/ui/ViewTemplate/recipe-quicklog"/>
 
   <!-- 2. PINNED TWEAKS / "READ BEFORE COOKING" BANNER -->
   <%if [{!!pinned-tweaks}!is[blank]] %>
@@ -143,38 +251,154 @@ type: text/vnd.tiddlywiki
     </div>
   <%endif%>
 
+  <!-- 2b. STICKY COUNTERTOP UTILITY BAR (Narrow Viewports & Cook Mode) -->
+  <div class="tw-recipe-countertop-bar" role="region" aria-label="Active cooking bar">
+    <%if [<isScaled>match[yes]] %>
+      <span class="tw-recipe-scale-active-badge suite-tabular-nums">
+        Scaled <$text text=<<displayFactor>>/>×
+        <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Reset batch scale to 1x">
+          <$action-setfield $tiddler=<<scaleState>> text="1"/>
+          Reset 1×
+        </$button>
+      </span>
+    <%else%>
+      <span class="suite-badge tw-recipe-pill suite-tabular-nums">Scale <$text text=<<displayFactor>>/>×</span>
+    <%endif%>
+
+    <%if [<totalIngs>compare:number:gt[0]] [<totalSteps>compare:number:gt[0]] +[count[]compare:number:gt[0]] %>
+      <span class="suite-badge tw-recipe-progress-pill suite-tabular-nums">
+        <%if [<totalIngs>compare:number:gt[0]] %>Prepped <$text text=<<doneIngs>>/>/<$text text=<<totalIngs>>/><%endif%><%if [<totalIngs>compare:number:gt[0]] :filter[<totalSteps>compare:number:gt[0]] %> · <%endif%><%if [<totalSteps>compare:number:gt[0]] %>Steps <$text text=<<doneSteps>>/>/<$text text=<<totalSteps>>/><%endif%>
+      </span>
+    <%endif%>
+
+    <$button
+      class={{{ [<isCookMode>match[yes]then[suite-btn tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-active]else[suite-btn tw-recipe-btn tw-recipe-btn-small]] }}}
+      aria-pressed={{{ [<isCookMode>match[yes]then[true]else[false]] }}}
+    >
+      <$action-setfield $tiddler=<<cookModeState>> text={{{ [<isCookMode>match[yes]then[no]else[yes]] }}}/>
+      <%if [<isCookMode>match[yes]] %>Exit Cook Mode<%else%>Cook Mode<%endif%>
+    </$button>
+
+    <%if [<totalIngs>compare:number:gt[0]] %>
+      <details class="tw-recipe-peek-drawer">
+        <summary class="suite-tabular-nums">
+          Peek Ingredients (<$text text=<<doneIngs>>/>/<$text text=<<totalIngs>>/>)
+        </summary>
+        <div class="tw-recipe-peek-body suite-card">
+          <div class="tw-recipe-section-header">
+            <strong class="suite-tabular-nums">Ingredients (<$text text=<<displayFactor>>/>×)</strong>
+            <$button
+              class={{{ [<isHideDone>match[yes]then[suite-btn tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-active]else[suite-btn tw-recipe-btn tw-recipe-btn-small]] }}}
+              aria-pressed={{{ [<isHideDone>match[yes]then[true]else[false]] }}}
+            >
+              <$action-setfield $tiddler=<<hideDoneState>> text={{{ [<isHideDone>match[yes]then[no]else[yes]] }}}/>
+              <%if [<isHideDone>match[yes]] %>Show Done<%else%>Hide Done<%endif%>
+            </$button>
+          </div>
+          <<recipe-Ingredient-Checklist hideDone=<<isHideDone>>>>
+        </div>
+      </details>
+    <%endif%>
+  </div>
+
   <!-- 3. TWO-COLUMN COOKING WORKSPACE: MISE EN PLACE (LEFT) + DIRECTIONS (RIGHT) -->
   <div class="tw-recipe-main-grid">
     <!-- Left Column: Structured Ingredients (if `ingredients` field is populated) -->
-    <%if [{!!ingredients}!is[blank]] %>
+    <%if [f.clean-Lines{!!ingredients}count[]compare:number:gt[0]] %>
       <div class="tw-recipe-ingredients-col suite-card">
-        <h3 class="tw-recipe-section-title suite-tabular-nums">Ingredients (<$text text=<<factor>>/>×)</h3>
-        <div class="tw-recipe-ingredients-list">
-          <$list filter="[{!!ingredients}splitregexp[\n]!is[blank]]" variable="line">
-            <%if [<line>prefix[#]] %>
-              <h4 class="tw-recipe-ing-subheading"><$text text={{{ [<line>removeprefix[#]trim[]] }}}/></h4>
-            <%elseif [<line>search:title[|]] %>
-              <$let
-                pQty={{{ [<line>split[|]nth[1]trim[]] }}}
-                pUnit={{{ [<line>split[|]nth[2]trim[]] }}}
-                pItem={{{ [<line>split[|]nth[3]trim[]] }}}
-                pNote={{{ [<line>split[|]nth[4]trim[]] }}}
-              >
-                <<ing qty=<<pQty>> unit=<<pUnit>> item=<<pItem>> note=<<pNote>>>>
-              </$let>
-            <%else%>
-              <<ing item=<<line>>>>
+        <div class="tw-recipe-section-header">
+          <h3 class="tw-recipe-section-title suite-tabular-nums">Ingredients (<$text text=<<displayFactor>>/>×)</h3>
+          <div class="tw-recipe-section-controls suite-toolbar">
+            <%if [<isScaled>match[yes]] %>
+              <span class="tw-recipe-scale-active-badge suite-tabular-nums">
+                Scaled <$text text=<<displayFactor>>/>×
+                <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Reset batch scale to 1x">
+                  <$action-setfield $tiddler=<<scaleState>> text="1"/>
+                  Reset 1×
+                </$button>
+              </span>
             <%endif%>
-          </$list>
+            <%if [<totalIngs>compare:number:gt[0]] %>
+              <span class="suite-badge tw-recipe-progress-pill suite-tabular-nums">
+                Prepped <$text text=<<doneIngs>>/>/<$text text=<<totalIngs>>/>
+              </span>
+              <$button
+                class={{{ [<isHideDone>match[yes]then[suite-btn tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-active]else[suite-btn tw-recipe-btn tw-recipe-btn-small]] }}}
+                aria-pressed={{{ [<isHideDone>match[yes]then[true]else[false]] }}}
+                tooltip="Hide checked-off ingredients"
+              >
+                <$action-setfield $tiddler=<<hideDoneState>> text={{{ [<isHideDone>match[yes]then[no]else[yes]] }}}/>
+                <%if [<isHideDone>match[yes]] %>Show Done<%else%>Hide Done<%endif%>
+              </$button>
+            <%endif%>
+          </div>
         </div>
+        <<recipe-Ingredient-Checklist hideDone=<<isHideDone>>>>
       </div>
     <%endif%>
 
     <!-- Right Column: Main Recipe Body / Directions -->
     <div class="tw-recipe-directions-col">
-      <h3 class="tw-recipe-section-title">Directions & Notes</h3>
+      <div class="tw-recipe-section-header">
+        <h3 class="tw-recipe-section-title">Directions & Notes</h3>
+        <%if [<totalSteps>compare:number:gt[0]] %>
+          <div class="tw-recipe-section-controls suite-toolbar">
+            <span class="suite-badge tw-recipe-progress-pill suite-tabular-nums">
+              Steps <$text text=<<doneSteps>>/>/<$text text=<<totalSteps>>/>
+            </span>
+            <$button
+              class={{{ [<isStepMode>match[yes]then[suite-btn tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-active]else[suite-btn tw-recipe-btn tw-recipe-btn-small]] }}}
+              aria-pressed={{{ [<isStepMode>match[yes]then[true]else[false]] }}}
+              tooltip="Toggle interactive step-by-step checklist"
+            >
+              <$action-setfield $tiddler=<<stepModeState>> text={{{ [<isStepMode>match[yes]then[no]else[yes]] }}}/>
+              <%if [<isStepMode>match[yes]] %>Standard View<%else%>Step Checklist<%endif%>
+            </$button>
+          </div>
+        <%endif%>
+      </div>
       <div class="tw-recipe-directions-body">
-        <$transclude $field="text" $mode="block"/>
+        <%if [<totalSteps>compare:number:gt[0]] :filter[<isStepMode>match[yes]] %>
+          <div class="tw-recipe-step-list">
+            <$list filter="[f.step-Checklist-Indices{!!text}]" variable="lineIdx">
+              <$let
+                stepLine={{{ [f.line-At{!!text},<lineIdx>] }}}
+                isStepHeading={{{ [f.is-Step-Line<stepLine>count[]match[0]then[yes]else[no]] }}}
+              >
+                <%if [<isStepHeading>match[yes]] %>
+                  <h4 class="tw-recipe-ing-subheading tw-recipe-step-subheading"><$text text={{{ [f.heading-Text<stepLine>] }}}/></h4>
+                <%else%>
+                  <$let
+                    stepIdx={{{ [f.step-Num-At{!!text},<lineIdx>] }}}
+                    stepState=`$(stepsPrefix)$$(stepIdx)$`
+                    stepDone={{{ [<stepState>get[status]match[done]then[yes]else[no]] }}}
+                    isCurrent={{{ [<stepIdx>match<firstUncheckedStep>then[yes]else[no]] }}}
+                    stepBody={{{ [f.step-Body<stepLine>] }}}
+                  >
+                    <div class={{{ [[tw-recipe-step-item]] [<stepDone>match[yes]then[is-done]] [<isCurrent>match[yes]then[is-current]] +[join[ ]] }}}>
+                      <$checkbox class="tw-recipe-step-check" tiddler=<<stepState>> field="status" checked="done" unchecked="" default="" aria-label=`Mark step $(stepIdx)$ complete`>
+                        <span class="tw-recipe-step-num suite-tabular-nums"><$text text=<<stepIdx>>/></span>
+                      </$checkbox>
+                      <div class="tw-recipe-step-text">
+                        <%if [<isCurrent>match[yes]] %>
+                          <span class="suite-badge suite-badge--accent tw-recipe-step-current-badge">Current</span>
+                        <%endif%>
+                        <$transclude $variable="stepBody" $mode="inline"/>
+                      </div>
+                    </div>
+                  </$let>
+                <%endif%>
+              </$let>
+            </$list>
+          </div>
+          <%if [<nonStepNotes>!is[blank]] %>
+            <div class="tw-recipe-directions-notes">
+              <$transclude $variable="nonStepNotes" $mode="block"/>
+            </div>
+          <%endif%>
+        <%else%>
+          <$transclude $field="text" $mode="block"/>
+        <%endif%>
       </div>
     </div>
 
@@ -182,145 +406,15 @@ type: text/vnd.tiddlywiki
 
   <!-- 4. SUB-RECIPE / COMPONENT BACKLINKS -->
   <%if [(usedInRecipes)count[]compare:number:gt[0]] %>
-    <div class="tw-recipe-backlinks-box suite-panel-subtle">
+    <div class="tw-recipe-backlinks-box suite-panel-subtle tw-recipe-cookmode-secondary">
       <strong>Used as a component in:</strong>
       <$list filter="[(usedInRecipes)]" variable="parentRec">
-        <span class="suite-badge tw-recipe-equip-tag"><$link to=<<parentRec>>><<parentRec>></$link></span>
+        <span class="suite-badge tw-recipe-equip-tag"><$link to=<<parentRec>>><$text text=<<parentRec>>/></$link></span>
       </$list>
     </div>
   <%endif%>
 
-  <!-- 5. POST-COOK JOURNAL & TASTING LOGS -->
-  <div class="tw-recipe-cooklog-section">
-    <div class="tw-recipe-cooklog-header">
-      <h3 class="tw-recipe-section-title suite-tabular-nums">
-        Cook Log & Iteration History (<$text text=<<cookCount>>/>)
-      </h3>
-      <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Create-Cook-Log>>>
-        + Record New Cook Note
-      </$button>
-    </div>
-
-    <!-- Quick Inline Note Appender for Fast Post-Meal Capture -->
-    <details class="tw-recipe-quicklog-details suite-panel-subtle">
-      <summary>⚡ Quick-Add a Cook Log Without Leaving This Recipe</summary>
-      <$let draftLog={{{ [[$:/temp/recipe/quicklog/]addsuffix<currentTiddler>] }}}>
-        <div class="tw-recipe-quicklog-form">
-          <div class="tw-recipe-quicklog-row">
-            <label class="tw-recipe-field-label">
-              <span>Date</span>
-              <$edit-text tiddler=<<draftLog>> field="cook-date" default=<<now "YYYY-0MM-0DD">> tag="input" size="12" class="suite-input tw-recipe-input suite-tabular-nums"/>
-            </label>
-            <label class="tw-recipe-field-label">
-              <span>Rating (1–5)</span>
-              <$select tiddler=<<draftLog>> field="session-rating" default="5" class="suite-select tw-recipe-select suite-tabular-nums">
-                <option value="5">5</option>
-                <option value="4">4</option>
-                <option value="3">3</option>
-                <option value="2">2</option>
-                <option value="1">1</option>
-              </$select>
-            </label>
-            <label class="tw-recipe-field-label">
-              <span>Scale</span>
-              <$edit-text tiddler=<<draftLog>> field="scale-used" default={{{ [<factor>addsuffix[x]] }}} tag="input" size="6" class="suite-input tw-recipe-input suite-tabular-nums"/>
-            </label>
-          </div>
-          <div class="tw-recipe-quicklog-row">
-            <label class="tw-recipe-field-label tw-recipe-field-wide">
-              <span>Modifications Made</span>
-              <$edit-text tiddler=<<draftLog>> field="modifications" tag="input" class="suite-input tw-recipe-input-wide" placeholder="e.g., Subbed shallots, baked 3 mins longer at 425F"/>
-            </label>
-          </div>
-          <div class="tw-recipe-quicklog-row">
-            <label class="tw-recipe-field-label tw-recipe-field-wide">
-              <span>Next Time / Verdict</span>
-              <$edit-text tiddler=<<draftLog>> field="next-time" tag="input" class="suite-input tw-recipe-input-wide" placeholder="e.g., Reduce salt by 1/4 tsp; crust was spot on"/>
-            </label>
-          </div>
-          <div class="tw-recipe-quicklog-row">
-            <label class="tw-recipe-field-label tw-recipe-field-wide">
-              <span>Detailed Tasting Notes</span>
-              <$edit-text tiddler=<<draftLog>> field="text" tag="textarea" class="suite-textarea tw-recipe-textarea" placeholder="Thoughts on texture, plating, pairings, or family feedback..."/>
-            </label>
-          </div>
-          <div class="suite-toolbar">
-            <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary">
-              <$let
-                qDate={{{ [<draftLog>get[cook-date]!is[blank]else<now "YYYY-0MM-0DD">] }}}
-                newLogTitle={{{ [[CookLog: ]addsuffix<currentTiddler>addsuffix[ (]addsuffix<qDate>addsuffix[)]] }}}
-              >
-                <$action-createtiddler
-                  $basetitle=<<newLogTitle>>
-                  tags="CookLog"
-                  recipe=<<currentTiddler>>
-                  cook-date=<<qDate>>
-                  session-rating={{{ [<draftLog>get[session-rating]!is[blank]else[5]] }}}
-                  scale-used={{{ [<draftLog>get[scale-used]!is[blank]else[1x]] }}}
-                  modifications={{{ [<draftLog>get[modifications]] }}}
-                  next-time={{{ [<draftLog>get[next-time]] }}}
-                  text={{{ [<draftLog>get[text]] }}}
-                />
-                <$action-deletetiddler $tiddler=<<draftLog>>/>
-              </$let>
-              Save Cook Entry
-            </$button>
-          </div>
-        </div>
-      </$let>
-    </details>
-
-    <%if [<cookCount>compare:number:gt[0]] %>
-      <div class="tw-recipe-log-timeline">
-        <$list filter="[(cookLogs)]" variable="logTid">
-          <div class="tw-recipe-log-card suite-card suite-card--accent-primary">
-            <div class="tw-recipe-log-card-header">
-              <strong class="suite-tabular-nums"><$link to=<<logTid>>><$text text={{{ [<logTid>get[cook-date]!is[blank]else<logTid>] }}}/></$link></strong>
-              <span class="tw-recipe-log-meta suite-badge suite-tabular-nums">
-                ★ <$text text={{{ [<logTid>get[session-rating]!is[blank]else[-]] }}}/>/5
-                · Scale: <$text text={{{ [<logTid>get[scale-used]!is[blank]else[1x]] }}}/>
-              </span>
-              <%if [<logTid>get[next-time]!is[blank]] %>
-                <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Pin this 'Next Time' note to the top of the recipe">
-                  <$let
-                    noteToPin={{{ [<logTid>get[next-time]] }}}
-                    existingPin={{!!pinned-tweaks}}
-                    newPin={{{ [<existingPin>!is[blank]addsuffix[\n* ]addsuffix<noteToPin>] :else[[* ]addsuffix<noteToPin>] }}}
-                  >
-                    <$action-setfield $field="pinned-tweaks" $value=<<newPin>>/>
-                  </$let>
-                  📌 Pin "Next Time" to Recipe Header
-                </$button>
-              <%endif%>
-            </div>
-            <%if [<logTid>get[modifications]!is[blank]] %>
-              <div class="tw-recipe-log-field">
-                <strong>Tweaks Made:</strong> <$text text={{{ [<logTid>get[modifications]] }}}/>
-              </div>
-            <%endif%>
-            <%if [<logTid>get[verdict]!is[blank]] %>
-              <div class="tw-recipe-log-field">
-                <strong>Verdict:</strong> <$text text={{{ [<logTid>get[verdict]] }}}/>
-              </div>
-            <%endif%>
-            <%if [<logTid>get[next-time]!is[blank]] %>
-              <div class="tw-recipe-log-field tw-recipe-log-nexttime">
-                <strong>For Next Time:</strong> <$text text={{{ [<logTid>get[next-time]] }}}/>
-              </div>
-            <%endif%>
-            <%if [<logTid>get[text]!is[blank]] %>
-              <div class="tw-recipe-log-body">
-                <$transclude $tiddler=<<logTid>> $field="text" $mode="block"/>
-              </div>
-            <%endif%>
-          </div>
-        </$list>
-      </div>
-    <%else%>
-      <div class="suite-empty-state tw-recipe-empty-logs">
-        No cook sessions logged yet. After making this dish, log a session above to track oven adjustments, substitutions, and tasting notes.
-      </div>
-    <%endif%>
-  </div>
+  <!-- 5. POST-COOK JOURNAL & TASTING LOGS (slot owned by testing-loop) -->
+  <$transclude $tiddler="$:/plugins/mblackman/cookbook/ui/ViewTemplate/recipe-cooklogs"/>
 </div>
 </$let>
