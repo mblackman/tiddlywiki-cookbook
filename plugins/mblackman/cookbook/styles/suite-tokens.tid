@@ -7,7 +7,7 @@ type: text/vnd.tiddlywiki
 /* Standalone-safe fallback contract (specificity 0,0,0 via :where).
    Automatically overridden when Slipstream ($:/plugins/mblackman/slipstream) is active. */
 :where(:root, .tc-page-container) {
-  color-scheme: light dark;
+  color-scheme: {{{ [{$:/palette}get[color-scheme]match[dark]then[dark]else[light]] }}};
 
   --suite-bg-canvas: var(--mn-bg-app, var(--tpc-page-background, <<colour page-background>>));
   --suite-surface-primary: var(--mn-bg-surface, var(--tpc-tiddler-background, <<colour tiddler-background>>));
@@ -23,7 +23,7 @@ type: text/vnd.tiddlywiki
   --suite-fg-primary: var(--mn-fg-primary, var(--tpc-foreground, <<colour foreground>>));
   --suite-fg-secondary: var(--mn-fg-secondary, color-mix(in oklab, var(--tpc-foreground, <<colour foreground>>) 72%, var(--tpc-muted-foreground, <<colour muted-foreground>>) 28%));
   --suite-fg-muted: var(--mn-fg-muted, color-mix(in oklab, var(--tpc-foreground, <<colour foreground>>) 58%, var(--tpc-muted-foreground, <<colour muted-foreground>>) 42%));
-  --suite-fg-on-accent: #ffffff;
+  --suite-fg-on-accent: var(--mn-fg-on-accent, #ffffff);
 
   --suite-border-width: 1px;
   --suite-border-width-accent: 3px;
@@ -85,6 +85,8 @@ type: text/vnd.tiddlywiki
 
   --suite-accent: var(--mn-accent, var(--tpc-primary, <<colour primary>>));
   --suite-accent-hover: var(--mn-accent-hover, color-mix(in oklab, var(--suite-accent) 86%, var(--suite-fg-primary)));
+  --suite-accent-solid: var(--mn-accent-solid, color-mix(in oklab, var(--suite-accent) {{{ [{$:/palette}get[color-scheme]match[dark]then[65%]else[78%]] }}}, #000000));
+  --suite-accent-solid-hover: var(--mn-accent-solid-hover, color-mix(in oklab, var(--suite-accent) {{{ [{$:/palette}get[color-scheme]match[dark]then[58%]else[70%]] }}}, #000000));
   --suite-accent-bg: var(--mn-accent-soft, color-mix(in oklab, var(--suite-accent) 12%, var(--suite-surface-primary)));
   --suite-accent-border: color-mix(in oklab, var(--suite-accent) 30%, transparent);
   accent-color: var(--suite-accent);
@@ -148,6 +150,18 @@ type: text/vnd.tiddlywiki
   max-inline-size: var(--suite-measure-reading, 65ch);
   line-height: var(--suite-leading-relaxed, 1.68);
   text-wrap: pretty;
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root, .tc-page-container) {
+    --suite-accent-solid: var(--mn-accent-solid, color-mix(in oklab, var(--suite-accent) 65%, #000000));
+    --suite-accent-solid-hover: var(--mn-accent-solid-hover, color-mix(in oklab, var(--suite-accent) 58%, #000000));
+  }
+}
+
+:where(.mn-dark-mode) {
+  --suite-accent-solid: var(--mn-accent-solid, color-mix(in oklab, var(--suite-accent) 65%, #000000));
+  --suite-accent-solid-hover: var(--mn-accent-solid-hover, color-mix(in oklab, var(--suite-accent) 58%, #000000));
 }
 
 @media (prefers-contrast: more) {
