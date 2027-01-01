@@ -2,94 +2,138 @@ title: $:/plugins/mblackman/cookbook/ui/ViewTemplate/cooklog
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/cookbook/procedures]]
+\import [[$:/plugins/mblackman/cookbook/procedures-testing]]
 
 <$let
   parentRecipe={{!!recipe}}
+  logDate={{{ [{!!cook-date}trim[]] }}}
+  logRating={{{ [{!!session-rating}trim[]] }}}
+  logMods={{{ [{!!modifications}trim[]] }}}
+  logVerdict={{{ [{!!verdict}trim[]] }}}
+  logNext={{{ [{!!next-time}trim[]] }}}
+  ratingTier={{{ [f.rating-Tier<logRating>] }}}
+  iterNum={{{ [f.cooklog-Iter-Num<parentRecipe>,<currentTiddler>] }}}
+  totalIters={{{ [f.cooklog-List<parentRecipe>count[]] }}}
+  existingPin={{{ [<parentRecipe>get[pinned-tweaks]] }}}
+  existingText={{{ [<parentRecipe>get[text]] }}}
+  noteEntry={{{ [f.cooklog-Note-Entry<logMods>,<logVerdict>] }}}
+  isNextPinned={{{ [f.is-Pinned<existingPin>,<logNext>] }}}
+  isModPinned={{{ [f.is-Pinned<existingPin>,<logMods>] }}}
+  isNoteApplied={{{ [f.is-Note-Applied<existingText>,<logDate>,<noteEntry>] }}}
 >
 <div class="tw-recipe-container tw-cooklog-view suite-container">
-  <div class="tw-recipe-header-card suite-card suite-card--accent-primary">
+  <div class={{{ [[tw-recipe-header-card tw-recipe-cooklog-card suite-card]] [<ratingTier>!is[blank]addprefix[is-rating-]else[suite-card--accent-primary]] +[join[ ]] }}}>
     <div class="tw-recipe-badges suite-tag-list">
       <span class="suite-badge suite-badge--accent">Cook Log</span>
+      <%if [<parentRecipe>is[tiddler]] %>
+        <%if [<iterNum>compare:number:gt[0]] %>
+          <span class="suite-badge tw-recipe-cooklog-iter suite-tabular-nums">#<$text text=<<iterNum>>/><%if [<totalIters>compare:number:gt[1]] %> of <$text text=<<totalIters>>/><%endif%></span>
+        <%endif%>
+      <%endif%>
       <%if [{!!cook-date}!is[blank]] %>
-        <span class="suite-badge suite-tabular-nums">📅 {{!!cook-date}}</span>
+        <span class="suite-badge suite-tabular-nums">📅 <$text text={{!!cook-date}}/></span>
       <%endif%>
       <%if [{!!session-rating}!is[blank]] %>
-        <span class="suite-badge suite-badge--warning suite-tabular-nums">★ {{!!session-rating}}/5</span>
+        <span class="suite-badge suite-badge--warning suite-tabular-nums">★ <$text text={{!!session-rating}}/>/5</span>
       <%endif%>
       <%if [{!!scale-used}!is[blank]] %>
-        <span class="suite-badge suite-badge--info suite-tabular-nums">Scale: {{!!scale-used}}</span>
+        <span class="suite-badge suite-badge--info suite-tabular-nums">Scale: <$text text={{!!scale-used}}/></span>
       <%endif%>
     </div>
 
-    <div class="tw-recipe-metrics-grid">
-      <%if [<parentRecipe>!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Recipe</span>
-          <span class="tw-recipe-metric-val"><$link to=<<parentRecipe>>><<parentRecipe>></$link></span>
-        </div>
-      <%endif%>
-      <%if [{!!cook-date}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Date Cooked</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">{{!!cook-date}}</span>
-        </div>
-      <%endif%>
-      <%if [{!!scale-used}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Batch Scale</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">{{!!scale-used}}</span>
-        </div>
-      <%endif%>
-      <%if [{!!session-rating}!is[blank]] %>
-        <div class="tw-recipe-metric">
-          <span class="tw-recipe-metric-label">Session Rating</span>
-          <span class="tw-recipe-metric-val suite-tabular-nums">★ {{!!session-rating}}/5</span>
-        </div>
-      <%endif%>
-    </div>
+    <%if [<parentRecipe>!is[blank]] [{!!cook-date}!is[blank]] [{!!scale-used}!is[blank]] [{!!session-rating}!is[blank]] +[count[]compare:number:gt[0]] %>
+      <div class="tw-recipe-metrics-grid">
+        <%if [<parentRecipe>!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Recipe</span>
+            <span class="tw-recipe-metric-val"><$link to=<<parentRecipe>>><$text text=<<parentRecipe>>/></$link></span>
+          </div>
+        <%endif%>
+        <%if [{!!cook-date}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Date Cooked</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums"><$text text={{!!cook-date}}/></span>
+          </div>
+        <%endif%>
+        <%if [{!!scale-used}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Batch Scale</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums"><$text text={{!!scale-used}}/></span>
+          </div>
+        <%endif%>
+        <%if [{!!session-rating}!is[blank]] %>
+          <div class="tw-recipe-metric">
+            <span class="tw-recipe-metric-label">Session Rating</span>
+            <span class="tw-recipe-metric-val suite-tabular-nums">★ <$text text={{!!session-rating}}/>/5</span>
+          </div>
+        <%endif%>
+      </div>
+    <%endif%>
 
     <div class="tw-recipe-toolbar suite-toolbar">
       <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Edit this cook session log">
         <$action-sendmessage $message="tm-edit-tiddler" $param=<<currentTiddler>>/>
         ✎ Edit Cook Log
       </$button>
-      <%if [<parentRecipe>!is[blank]] %>
-        <%if [{!!next-time}!is[blank]] %>
-          <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Pin this 'Next Time' note to the parent recipe header">
-            <$let
-              noteToPin={{!!next-time}}
-              existingPin={{{ [<parentRecipe>get[pinned-tweaks]] }}}
-              newPin={{{ [<existingPin>!is[blank]addsuffix[\n* ]addsuffix<noteToPin>] :else[[* ]addsuffix<noteToPin>] }}}
-            >
-              <$action-setfield $tiddler=<<parentRecipe>> $field="pinned-tweaks" $value=<<newPin>>/>
-            </$let>
-            📌 Pin "Next Time" to <<parentRecipe>>
-          </$button>
+
+      <%if [<parentRecipe>is[tiddler]] %>
+        <%if [<logNext>!is[blank]] [<logMods>!is[blank]] [<noteEntry>!is[blank]] +[count[]compare:number:gt[0]] %>
+          <div class="tw-recipe-cooklog-actions">
+            <%if [<logNext>!is[blank]] %>
+              <%if [<isNextPinned>match[yes]] %>
+                <span class="suite-badge suite-badge--success tw-recipe-pin-done" aria-label="Already pinned to parent recipe">✓ Pinned to <$text text=<<parentRecipe>>/></span>
+              <%else%>
+                <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Pin this 'For Next Time' note to the parent recipe header" actions="""<$transclude $variable="action-Pin-Entry" recipeTitle=<<parentRecipe>> entry=<<logNext>>/>""">
+                  📌 Pin Next Time
+                </$button>
+              <%endif%>
+            <%endif%>
+
+            <%if [<logMods>!is[blank]] %>
+              <%if [<isModPinned>match[yes]] %>
+                <span class="suite-badge suite-badge--success tw-recipe-pin-done" aria-label="Modification already pinned to parent recipe">✓ Mod Pinned</span>
+              <%else%>
+                <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Pin this modification to the parent recipe header" actions="""<$transclude $variable="action-Pin-Entry" recipeTitle=<<parentRecipe>> entry=<<logMods>>/>""">
+                  📌 Pin Mod
+                </$button>
+              <%endif%>
+            <%endif%>
+
+            <%if [<noteEntry>!is[blank]] %>
+              <%if [<isNoteApplied>match[yes]] %>
+                <span class="suite-badge suite-badge--success tw-recipe-pin-done" aria-label="Already applied to parent recipe notes">✓ Applied to Notes</span>
+              <%else%>
+                <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" tooltip="Append dated modification or verdict bullet to parent recipe notes" actions="""<$transclude $variable="action-Apply-To-Notes" recipeTitle=<<parentRecipe>> dateStr=<<logDate>> entry=<<noteEntry>>/>""">
+                  📝 Apply to Notes
+                </$button>
+              <%endif%>
+            <%endif%>
+          </div>
         <%endif%>
       <%endif%>
     </div>
   </div>
 
-  <%if [{!!modifications}!is[blank]] [{!!verdict}!is[blank]] [{!!next-time}!is[blank]] +[count[]compare:number:gt[0]] %>
+  <%if [<logMods>!is[blank]] [<logVerdict>!is[blank]] [<logNext>!is[blank]] +[count[]compare:number:gt[0]] %>
     <div class="tw-cooklog-summary-grid">
-      <%if [{!!modifications}!is[blank]] %>
+      <%if [<logMods>!is[blank]] %>
         <div class="suite-panel-subtle tw-cooklog-summary-box">
-          <div class="tw-recipe-metric-label">Modifications & Substitutions</div>
-          <div class="tw-cooklog-summary-text">{{!!modifications}}</div>
+          <div class="tw-recipe-metric-label">Modifications &amp; Substitutions</div>
+          <div class="tw-cooklog-summary-text"><$text text=<<logMods>>/></div>
         </div>
       <%endif%>
-      <%if [{!!verdict}!is[blank]] %>
+      <%if [<logVerdict>!is[blank]] %>
         <div class="suite-panel-subtle tw-cooklog-summary-box">
           <div class="tw-recipe-metric-label">Verdict</div>
-          <div class="tw-cooklog-summary-text">{{!!verdict}}</div>
+          <div class="tw-cooklog-summary-text"><$text text=<<logVerdict>>/></div>
         </div>
       <%endif%>
-      <%if [{!!next-time}!is[blank]] %>
+      <%if [<logNext>!is[blank]] %>
         <div class="tw-recipe-pinned-banner tw-cooklog-nexttime-banner">
           <div class="tw-recipe-pinned-header">
             <strong>📌 For Next Time</strong>
           </div>
-          <div class="tw-recipe-pinned-body">{{!!next-time}}</div>
+          <div class="tw-recipe-pinned-body"><$text text=<<logNext>>/></div>
         </div>
       <%endif%>
     </div>

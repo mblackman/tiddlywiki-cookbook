@@ -1,0 +1,161 @@
+title: $:/plugins/mblackman/cookbook/procedures-testing
+tags: $:/tags/Global
+type: text/vnd.tiddlywiki
+
+\function f.testing-Lf()
+[<f.lf>!is[blank]] :else[charcode[10]]
+\end
+
+\function f.cooklog-List(recipeTitle)
+[all[tiddlers]tag[CookLog]!has[draft.of]field:recipe<recipeTitle>!sort[created]!sort[cook-date]]
+\end
+
+\function f.cooklog-Rated-Logs(recipeTitle)
+[f.cooklog-List<recipeTitle>] :filter[get[session-rating]trim[]regexp[^(?:\d+(?:\.\d+)?|\.\d+)$]compare:number:gt[0]compare:number:lteq[5]]
+\end
+
+\function f.cooklog-Rating-Sum(recipeTitle)
+[f.cooklog-Rated-Logs<recipeTitle>] :reduce[get[session-rating]trim[]add<accumulator>]
+\end
+
+\function f.cooklog-Avg-Calc(recipeTitle, cnt)
+[f.cooklog-Rating-Sum<recipeTitle>divide<cnt>fixed[1]]
+\end
+
+\function f.cooklog-Avg-Rating(recipeTitle)
+[f.cooklog-Rated-Logs<recipeTitle>count[]compare:number:gt[0]] :map:flat[f.cooklog-Avg-Calc<recipeTitle>,<currentTiddler>]
+\end
+
+\function f.rating-Tier-Val(num)
+[<num>compare:number:gteq[4]then[high]] :else[<num>compare:number:lteq[2]then[low]] :else[[mid]]
+\end
+
+\function f.rating-Tier(rating)
+[<rating>trim[]regexp[^(?:\d+(?:\.\d+)?|\.\d+)$]compare:number:gt[0]compare:number:lteq[5]] :map:flat[f.rating-Tier-Val<currentTiddler>]
+\end
+
+\function f.cooklog-Iter-Num(recipeTitle, logTitle)
+[f.cooklog-List<recipeTitle>reverse[]allbefore:include<logTitle>count[]]
+\end
+
+\function f.cooklog-Note-Join(cleanMods, verdict)
+[<verdict>trim[]search-replace:g:regexp[\r?\n+],[ ]!is[blank]addprefix[ - ]addprefix<cleanMods>] :else[<cleanMods>]
+\end
+
+\function f.cooklog-Note-Entry(mods, verdict)
+[<mods>trim[]search-replace:g:regexp[\r?\n+],[ ]!is[blank]] :map:flat[f.cooklog-Note-Join<currentTiddler>,<verdict>] :else[<verdict>trim[]search-replace:g:regexp[\r?\n+],[ ]!is[blank]]
+\end
+
+\function f.notes-Bullet-Inner(dateStr, cleanEntry)
+[<dateStr>trim[]!is[blank]addprefix[* ]addsuffix[: ]addsuffix<cleanEntry>] :else[[* ]addsuffix<cleanEntry>]
+\end
+
+\function f.notes-Bullet(dateStr, entry)
+[<entry>trim[]search-replace:g:regexp[\r?\n+],[ ]!is[blank]] :map:flat[f.notes-Bullet-Inner<dateStr>,<currentTiddler>]
+\end
+
+\function f.is-Note-Applied-Check(existing, bullet)
+[<existing>splitregexp[\r?\n]trim[]!is[blank]match<bullet>then[yes]first[]]
+\end
+
+\function f.is-Note-Applied(existing, dateStr, entry)
+[f.notes-Bullet<dateStr>,<entry>] :map:flat[f.is-Note-Applied-Check<existing>,<currentTiddler>] +[!is[blank]]
+\end
+
+\function f.notes-Append-Inner(existing, bullet)
+[f.is-Note-Applied-Check<existing>,<bullet>match[yes]then<existing>] :else[<existing>trim[]!is[blank]addsuffix<f.testing-Lf>addsuffix<bullet>] :else[<bullet>]
+\end
+
+\function f.notes-Append(existing, dateStr, entry)
+[f.notes-Bullet<dateStr>,<entry>] :map:flat[f.notes-Append-Inner<existing>,<currentTiddler>] +[!is[blank]] :else[<existing>]
+\end
+
+\procedure action-Pin-Entry(recipeTitle:"", entry:"")
+<$let
+  targetRecipe={{{ [<recipeTitle>!is[blank]else<currentTiddler>] }}}
+  cleanEntry={{{ [f.pin-Clean<entry>] }}}
+  existingPin={{{ [<targetRecipe>get[pinned-tweaks]] }}}
+>
+  <%if [<targetRecipe>is[tiddler]] %>
+    <%if [<cleanEntry>!is[blank]] %>
+      <%if [f.is-Pinned<existingPin>,<cleanEntry>count[]match[0]] %>
+        <$action-setfield $tiddler=<<targetRecipe>> $field="pinned-tweaks" $value={{{ [f.pin-Append<existingPin>,<cleanEntry>] }}}/>
+      <%endif%>
+    <%endif%>
+  <%endif%>
+</$let>
+\end
+
+\procedure action-Apply-To-Notes(recipeTitle:"", dateStr:"", entry:"")
+<$let
+  targetRecipe={{{ [<recipeTitle>!is[blank]else<currentTiddler>] }}}
+  existingText={{{ [<targetRecipe>get[text]] }}}
+  bullet={{{ [f.notes-Bullet<dateStr>,<entry>] }}}
+>
+  <%if [<targetRecipe>is[tiddler]] %>
+    <%if [<bullet>!is[blank]] %>
+      <%if [f.is-Note-Applied<existingText>,<dateStr>,<entry>count[]match[0]] %>
+        <$action-setfield $tiddler=<<targetRecipe>> $field="text" $value={{{ [f.notes-Append<existingText>,<dateStr>,<entry>] }}}/>
+      <%endif%>
+    <%endif%>
+  <%endif%>
+</$let>
+\end
+
+\procedure action-Save-Quick-Log(recipeTitle:"")
+<$let
+  targetRecipe={{{ [<recipeTitle>!is[blank]else<currentTiddler>] }}}
+  recipeKey={{{ [f.recipe-Key<targetRecipe>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  rawFactor={{{ [<scaleState>get[text]] }}}
+  factor={{{ [f.clean-Scale-Factor<rawFactor>multiply[100]round[]divide[100]] }}}
+  defaultScale=`$(factor)$x`
+  draftLog=`$:/temp/recipe/quicklog/$(recipeKey)$`
+  openState=`$:/temp/recipe/quicklog-open/$(recipeKey)$`
+  today=<<now "YYYY-0MM-0DD">>
+  qDate={{{ [<draftLog>get[cook-date]trim[]!is[blank]else<today>] }}}
+  qRating={{{ [<draftLog>get[session-rating]trim[]] }}}
+  qScale={{{ [<draftLog>get[scale-used]trim[]!is[blank]else<defaultScale>] }}}
+  qMods={{{ [<draftLog>get[modifications]trim[]] }}}
+  qVerdict={{{ [<draftLog>get[verdict]trim[]] }}}
+  qNext={{{ [<draftLog>get[next-time]trim[]] }}}
+  qText={{{ [<draftLog>get[text]] }}}
+  doPinNext={{{ [<draftLog>get[pin-next]match[yes]] }}}
+  doSyncRecipe={{{ [<draftLog>get[sync-recipe]match[yes]] }}}
+  chosenStatus={{{ [<draftLog>get[sync-status]trim[]] }}}
+  currStatus={{{ [<targetRecipe>get[status]trim[]] }}}
+  newLogTitle=`CookLog: $(targetRecipe)$ ($(qDate)$)`
+>
+  <$action-createtiddler
+    $basetitle=<<newLogTitle>>
+    tags="CookLog"
+    recipe=<<targetRecipe>>
+    cook-date=<<qDate>>
+    session-rating=<<qRating>>
+    scale-used=<<qScale>>
+    modifications=<<qMods>>
+    verdict=<<qVerdict>>
+    next-time=<<qNext>>
+    text=<<qText>>
+  />
+  <%if [<targetRecipe>is[tiddler]] %>
+    <%if [<doPinNext>match[yes]] %>
+      <%if [<qNext>!is[blank]] %>
+        <$transclude $variable="action-Pin-Entry" recipeTitle=<<targetRecipe>> entry=<<qNext>>/>
+      <%endif%>
+    <%endif%>
+    <%if [<doSyncRecipe>match[yes]] %>
+      <%if [<qRating>!is[blank]] %>
+        <$action-setfield $tiddler=<<targetRecipe>> $field="rating" $value=<<qRating>>/>
+      <%endif%>
+      <%if [<chosenStatus>!is[blank]] %>
+        <$action-setfield $tiddler=<<targetRecipe>> $field="status" $value=<<chosenStatus>>/>
+      <%elseif [<currStatus>is[blank]] [<currStatus>match[To Try]] +[count[]compare:number:gt[0]] %>
+        <$action-setfield $tiddler=<<targetRecipe>> $field="status" $value="Tested"/>
+      <%endif%>
+    <%endif%>
+  <%endif%>
+  <$action-deletetiddler $tiddler=<<draftLog>>/>
+  <$action-setfield $tiddler=<<openState>> text="no"/>
+</$let>
+\end

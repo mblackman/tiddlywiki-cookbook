@@ -1,0 +1,146 @@
+title: $:/plugins/mblackman/cookbook/ui/ViewTemplate/recipe-quicklog
+type: text/vnd.tiddlywiki
+
+\import [[$:/plugins/mblackman/cookbook/procedures]]
+\import [[$:/plugins/mblackman/cookbook/procedures-testing]]
+
+<$let
+  recipeKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  scaleState=`$:/temp/recipe/scale/$(recipeKey)$`
+  rawFactor={{{ [<scaleState>get[text]] }}}
+  factor={{{ [f.clean-Scale-Factor<rawFactor>multiply[100]round[]divide[100]] }}}
+  defaultScale=`$(factor)$x`
+  draftLog=`$:/temp/recipe/quicklog/$(recipeKey)$`
+  openState=`$:/temp/recipe/quicklog-open/$(recipeKey)$`
+  isOpen={{{ [<openState>get[text]match[yes]] }}}
+  activeRating={{{ [<draftLog>get[session-rating]trim[]] }}}
+  activeVerdict={{{ [<draftLog>get[verdict]trim[]] }}}
+  syncEnabled={{{ [<draftLog>get[sync-recipe]match[yes]] }}}
+  syncStatus={{{ [<draftLog>get[sync-status]trim[]] }}}
+>
+<%if [<isOpen>match[yes]] %>
+  <div class="tw-recipe-quicklog-panel suite-card suite-card--accent-primary" role="region" aria-label="Quick Log Cook Session">
+    <div class="tw-recipe-cooklog-header">
+      <h3 class="tw-recipe-section-title">⚡ Quick Log Cook Session</h3>
+      <$button class="suite-btn tw-recipe-btn tw-recipe-btn-small" aria-label="Close Quick Log">
+        <$action-setfield $tiddler=<<openState>> text="no"/>
+        Close
+      </$button>
+    </div>
+
+    <div class="tw-recipe-quicklog-form">
+      <!-- Rating Pills + Date + Scale Used -->
+      <div class="tw-recipe-quicklog-row">
+        <div class="tw-recipe-editor-field-block">
+          <span class="tw-recipe-field-label-text">Session Rating</span>
+          <div class="tw-recipe-rating-pills tw-recipe-pill-selector" role="group" aria-label="Session Rating">
+            <$list filter="1 2 3 4 5" variable="stars">
+              <$button
+                class={{{ [<activeRating>match<stars>then[suite-chip tw-recipe-btn tw-recipe-star-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn tw-recipe-star-btn]] }}}
+                aria-pressed={{{ [<activeRating>match<stars>then[true]else[false]] }}}
+                tooltip={{{ [[Rate ]addsuffix<stars>addsuffix[ out of 5 stars]] }}}
+              >
+                <$action-setfield $tiddler=<<draftLog>> $field="session-rating" $value={{{ [<activeRating>match<stars>then[]else<stars>] }}}/>
+                <span class="suite-tabular-nums">★ <$text text=<<stars>>/></span>
+              </$button>
+            </$list>
+          </div>
+        </div>
+
+        <label class="tw-recipe-field-label">
+          <span>Date</span>
+          <$edit-text tiddler=<<draftLog>> field="cook-date" default=<<now "YYYY-0MM-0DD">> tag="input" type="date" class="suite-input tw-recipe-input suite-tabular-nums" placeholder="YYYY-MM-DD"/>
+        </label>
+
+        <label class="tw-recipe-field-label">
+          <span>Scale Used</span>
+          <$edit-text tiddler=<<draftLog>> field="scale-used" default=<<defaultScale>> tag="input" size="8" class="suite-input tw-recipe-input suite-tabular-nums" placeholder=<<defaultScale>>/>
+        </label>
+      </div>
+
+      <!-- Quick Verdict Chips + Editable Verdict Input -->
+      <div class="tw-recipe-editor-stack">
+        <div class="tw-recipe-verdict-chips tw-recipe-preset-chips" role="group" aria-label="Quick Verdict">
+          <span class="tw-recipe-chip-group-label">Quick Verdict:</span>
+          <$list filter="[[Nailed It]] [[Needs Tweaks]] [[Adjust Seasoning]] [[Adjust Timing]]" variable="chip">
+            <$button
+              class={{{ [<activeVerdict>match<chip>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              aria-pressed={{{ [<activeVerdict>match<chip>then[true]else[false]] }}}
+            >
+              <$action-setfield $tiddler=<<draftLog>> $field="verdict" $value={{{ [<activeVerdict>match<chip>then[]else<chip>] }}}/>
+              <$text text=<<chip>>/>
+            </$button>
+          </$list>
+        </div>
+
+        <label class="tw-recipe-field-label tw-recipe-field-wide">
+          <span>Verdict</span>
+          <$edit-text tiddler=<<draftLog>> field="verdict" tag="input" class="suite-input tw-recipe-input-wide" placeholder="e.g., Nailed It - crisp edges and airy crumb"/>
+        </label>
+      </div>
+
+      <!-- Modifications -->
+      <div class="tw-recipe-quicklog-row">
+        <label class="tw-recipe-field-label tw-recipe-field-wide">
+          <span>Modifications</span>
+          <$edit-text tiddler=<<draftLog>> field="modifications" tag="input" class="suite-input tw-recipe-input-wide" placeholder="e.g., Subbed shallots, baked 3 mins longer at 425F"/>
+        </label>
+      </div>
+
+      <!-- For Next Time -->
+      <div class="tw-recipe-quicklog-row">
+        <label class="tw-recipe-field-label tw-recipe-field-wide">
+          <span>For Next Time</span>
+          <$edit-text tiddler=<<draftLog>> field="next-time" tag="input" class="suite-input tw-recipe-input-wide" placeholder="e.g., Reduce salt by 1/4 tsp; bake 2 mins longer"/>
+        </label>
+      </div>
+
+      <!-- Tasting Notes -->
+      <div class="tw-recipe-quicklog-row">
+        <label class="tw-recipe-field-label tw-recipe-field-wide">
+          <span>Tasting Notes</span>
+          <$edit-text tiddler=<<draftLog>> field="text" tag="textarea" class="suite-textarea tw-recipe-textarea" placeholder="Thoughts on texture, seasoning, plating, or family feedback..."/>
+        </label>
+      </div>
+
+      <!-- Post-Save Feedback Loop Toggles -->
+      <div class="tw-recipe-quicklog-toggles">
+        <$checkbox tiddler=<<draftLog>> field="pin-next" checked="yes" unchecked="no" default="no">
+          <span>Pin "For Next Time" to recipe header</span>
+        </$checkbox>
+
+        <$checkbox tiddler=<<draftLog>> field="sync-recipe" checked="yes" unchecked="no" default="no">
+          <span>Sync recipe rating &amp; mark Tested</span>
+        </$checkbox>
+
+        <%if [<syncEnabled>match[yes]] %>
+          <div class="tw-recipe-preset-chips" role="group" aria-label="Target Recipe Status">
+            <span class="tw-recipe-chip-group-label">Status:</span>
+            <$list filter="Tested Staple" variable="targetSt">
+              <$button
+                class={{{ [<syncStatus>match<targetSt>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+                aria-pressed={{{ [<syncStatus>match<targetSt>then[true]else[false]] }}}
+              >
+                <$action-setfield $tiddler=<<draftLog>> $field="sync-status" $value={{{ [<syncStatus>match<targetSt>then[]else<targetSt>] }}}/>
+                <$text text=<<targetSt>>/>
+              </$button>
+            </$list>
+          </div>
+        <%endif%>
+      </div>
+
+      <!-- Submit & Close Actions -->
+      <div class="suite-toolbar">
+        <$button class="suite-btn suite-btn--primary tw-recipe-btn tw-recipe-btn-primary" actions=<<action-Save-Quick-Log>>>
+          Save Cook Entry
+        </$button>
+        <$button class="suite-btn tw-recipe-btn">
+          <$action-deletetiddler $tiddler=<<draftLog>>/>
+          <$action-setfield $tiddler=<<openState>> text="no"/>
+          Cancel
+        </$button>
+      </div>
+    </div>
+  </div>
+<%endif%>
+</$let>

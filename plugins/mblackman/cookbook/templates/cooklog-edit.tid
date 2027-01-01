@@ -2,8 +2,17 @@ title: $:/plugins/mblackman/cookbook/ui/EditTemplate/cooklog
 type: text/vnd.tiddlywiki
 
 \import [[$:/plugins/mblackman/cookbook/procedures]]
+\import [[$:/plugins/mblackman/cookbook/procedures-testing]]
 
-<div class="tw-recipe-container tw-recipe-editor tw-cooklog-editor suite-container">
+<$let
+  draftKey={{{ [f.recipe-Key<currentTiddler>] }}}
+  showRawState=`$:/temp/recipe/editor/show-raw/$(draftKey)$`
+  showRaw={{{ [<showRawState>get[text]match[yes]then[yes]else[no]] }}}
+  activeRating={{{ [{!!session-rating}trim[]] }}}
+  activeVerdict={{{ [{!!verdict}trim[]] }}}
+  activeScale={{{ [{!!scale-used}trim[]] }}}
+>
+<div class={{{ [[tw-recipe-container tw-recipe-editor tw-cooklog-editor suite-container]] [<showRaw>match[yes]then[tw-recipe-show-raw]] +[join[ ]] }}}>
 
   <!-- 1. SESSION OVERVIEW & METRICS -->
   <div class="tw-recipe-editor-card suite-card suite-card--accent-primary">
@@ -18,9 +27,9 @@ type: text/vnd.tiddlywiki
         <label class="tw-recipe-field-label">
           <span>Recipe Cooked</span>
           <$select field="recipe" default="" class="suite-select tw-recipe-select">
-            <option value="">— Select Recipe —</option>
+            <option value="">- Select Recipe -</option>
             <$list filter="[tag[Recipe]!has[draft.of]sort[title]] [{!!recipe}!is[blank]] +[unique[]]" variable="recTitle">
-              <option value=<<recTitle>>><<recTitle>></option>
+              <option value=<<recTitle>>><$text text=<<recTitle>>/></option>
             </$list>
           </$select>
         </label>
@@ -46,18 +55,18 @@ type: text/vnd.tiddlywiki
       <!-- Session Rating (1-5 Stars) -->
       <div class="tw-recipe-editor-field-block">
         <span class="tw-recipe-field-label-text">Session Rating</span>
-        <div class="tw-recipe-pill-selector" role="group" aria-label="Session Rating">
+        <div class="tw-recipe-rating-pills tw-recipe-pill-selector" role="group" aria-label="Session Rating">
           <$list filter="1 2 3 4 5" variable="stars">
             <$button
-              class={{{ [{!!session-rating}match<stars>then[suite-chip tw-recipe-btn tw-recipe-star-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn tw-recipe-star-btn]] }}}
-              aria-pressed={{{ [{!!session-rating}match<stars>then[true]else[false]] }}}
+              class={{{ [<activeRating>match<stars>then[suite-chip tw-recipe-btn tw-recipe-star-btn tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn tw-recipe-star-btn]] }}}
+              aria-pressed={{{ [<activeRating>match<stars>then[true]else[false]] }}}
               tooltip={{{ [[Rate ]addsuffix<stars>addsuffix[ out of 5 stars]] }}}
             >
-              <$action-setfield $field="session-rating" $value=<<stars>>/>
-              <span class="suite-tabular-nums">★ <<stars>></span>
+              <$action-setfield $field="session-rating" $value={{{ [<activeRating>match<stars>then[]else<stars>] }}}/>
+              <span class="suite-tabular-nums">★ <$text text=<<stars>>/></span>
             </$button>
           </$list>
-          <%if [{!!session-rating}!is[blank]] %>
+          <%if [<activeRating>!is[blank]] %>
             <$button class="suite-chip tw-recipe-btn tw-recipe-btn-ghost" tooltip="Clear rating">
               <$action-setfield $field="session-rating" $value=""/>
               Clear
@@ -75,10 +84,11 @@ type: text/vnd.tiddlywiki
         <div class="tw-recipe-preset-chips">
           <$list filter="0.5x 1x 1.5x 2x 3x" variable="sc">
             <$button
-              class={{{ [{!!scale-used}match<sc>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              class={{{ [<activeScale>match<sc>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              aria-pressed={{{ [<activeScale>match<sc>then[true]else[false]] }}}
             >
               <$action-setfield $field="scale-used" $value=<<sc>>/>
-              <span class="suite-tabular-nums"><<sc>></span>
+              <span class="suite-tabular-nums"><$text text=<<sc>>/></span>
             </$button>
           </$list>
         </div>
@@ -99,10 +109,25 @@ type: text/vnd.tiddlywiki
         <$edit-text field="modifications" tag="textarea" autoHeight="no" rows="2" class="suite-textarea tw-recipe-textarea tw-recipe-textarea-compact" placeholder="e.g. Used 3.5g instant yeast with a 16-hour fridge ferment; subbed shallots for yellow onion..."/>
       </label>
 
-      <label class="tw-recipe-field-label">
-        <span>Verdict / Outcome Summary</span>
-        <$edit-text field="verdict" tag="input" class="suite-input tw-recipe-input" placeholder="e.g. Crispiest frico edge yet; crumb was airy and light without gumminess"/>
-      </label>
+      <div class="tw-recipe-editor-stack">
+        <div class="tw-recipe-verdict-chips tw-recipe-preset-chips" role="group" aria-label="Quick Verdict">
+          <span class="tw-recipe-chip-group-label">Quick Verdict:</span>
+          <$list filter="[[Nailed It]] [[Needs Tweaks]] [[Adjust Seasoning]] [[Adjust Timing]]" variable="chip">
+            <$button
+              class={{{ [<activeVerdict>match<chip>then[suite-chip tw-recipe-chip-xs tw-recipe-btn-active is-active]else[suite-chip tw-recipe-chip-xs]] }}}
+              aria-pressed={{{ [<activeVerdict>match<chip>then[true]else[false]] }}}
+            >
+              <$action-setfield $field="verdict" $value={{{ [<activeVerdict>match<chip>then[]else<chip>] }}}/>
+              <$text text=<<chip>>/>
+            </$button>
+          </$list>
+        </div>
+
+        <label class="tw-recipe-field-label">
+          <span>Verdict / Outcome Summary</span>
+          <$edit-text field="verdict" tag="input" class="suite-input tw-recipe-input" placeholder="e.g. Crispiest frico edge yet; crumb was airy and light without gumminess"/>
+        </label>
+      </div>
 
       <div class="tw-recipe-pinned-banner tw-recipe-pinned-editor-box">
         <div class="tw-recipe-pinned-editor-header">
@@ -132,4 +157,17 @@ type: text/vnd.tiddlywiki
     </div>
   </div>
 
+  <!-- OPT-IN RAW FIELDS TOGGLE -->
+  <div class="tw-recipe-editor-footer suite-toolbar">
+    <$button
+      class={{{ [<showRaw>match[yes]then[suite-chip tw-recipe-btn tw-recipe-btn-small tw-recipe-btn-active is-active]else[suite-chip tw-recipe-btn tw-recipe-btn-small]] }}}
+      aria-pressed={{{ [<showRaw>match[yes]then[true]else[false]] }}}
+      tooltip="Toggle TiddlyWiki's native raw fields and tiddler type editor below"
+    >
+      <$action-setfield $tiddler=<<showRawState>> text={{{ [<showRaw>match[yes]then[no]else[yes]] }}}/>
+      <%if [<showRaw>match[yes]] %>Hide Raw Fields<%else%>Show Raw Fields<%endif%>
+    </$button>
+  </div>
+
 </div>
+</$let>
